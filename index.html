@@ -29,8 +29,8 @@
   <div class="bar y" id="barY"><i></i></div>
   <nav class="menu view" id="viewMenu"><button data-view="grid"><span>GRID</span></button><button data-view="row" class="on"><span>ROW</span></button></nav>
 
-  <!-- 판과 쓰는 단 사이: 아직 안 짠 날실(5번 실) 위로 지금 쓰는 글의 실이 위→아래로 쳐짐 -->
-  <i class="edge" id="edge"></i>
+  <!-- 판과 쓰는 단 사이: 양옆이 나누는 선(5번 날실)인 세로 단, 그 가운데에 지금 쓰는 글의 실이 위→아래로 쳐짐(영수증 웹처럼) -->
+  <i class="edge" id="edge"></i><i class="edge r"></i><div class="colWarps" id="colWarps"></div>
   <div class="strand" id="strand"><div class="strandIn" id="strandIn"></div></div>
 
   <!-- 오른쪽: 쓰는 단 -->
@@ -41,7 +41,7 @@
       <div class="head">
         <span class="name" id="nameLine"><span class="text" id="nameText"></span><span class="end"></span><span class="ph">이름을 입력해주세요</span></span>
       </div>
-      <div class="body" id="bodyLine"><span class="col"><span class="text" id="bodyText"></span><span class="end"></span><span class="ph">방명록을 남겨주세요</span></span><span class="pick" aria-hidden="true"><span class="ko" id="koHint">(영문불가)</span></span></div>
+      <div class="body" id="bodyLine"><span class="col"><span class="text" id="bodyText"></span><span class="end"></span><span class="ph">방명록을 남겨주세요</span></span></div>
       <nav class="menu acts"><button data-act="done"><span>완료</span></button><button data-act="home"><span>처음으로</span></button>
         <span class="tones" id="tones"><button class="sw" data-tone="#0e6c7b" style="--tc:#0e6c7b" aria-label="진청록"></button><button class="sw" data-tone="#4369b2" style="--tc:#4369b2" aria-label="파랑"></button><button class="sw" data-tone="#263a80" style="--tc:#263a80" aria-label="남색"></button></span></nav>
     </div>
@@ -50,15 +50,14 @@
   </section>
 
   <!-- 표지: 처음 켤 때와 '처음으로' 때 화면 전체를 덮음. 아무 키·클릭이면 올 단위로 풀리며 쓰는 화면으로.
-       아래 천 = 남긴 글이 한 사람 한 줄씩 쌓인 것(최근이 위). 글이 늘수록 촘촘해짐 -->
+       천 = 남긴 글들의 실이 이어져 아래 올부터 위로 짜인 것(베틀 구조, 2026-12-14 GRID에서 옮김). 위 빈 날실 가운데에 '방명록' -->
   <div class="cover on" id="cover">
     <canvas class="cvCloth" id="cvCloth"></canvas>
-    <div class="cvBrand"><svg class="logo" role="img" aria-label="2026-2 KMUVCD 과제전"><use href="#kmuLogo"/></svg></div>
-    <h1 class="cvTitle">방명록</h1>
+    <div class="cvMark"><svg class="logo" role="img" aria-label="2026-2 KMUVCD 과제전 방명록"><use href="#kmuLogo"/></svg><nav class="menu cvGo"><button data-act="start"><span>방명록 남기기</span></button></nav></div>
   </div>
 
-  <textarea class="sr" id="nameIn" rows="1" autocomplete="off" spellcheck="false" aria-label="이름"></textarea>
-  <textarea class="sr" id="bodyIn" rows="1" autocomplete="off" spellcheck="false" aria-label="글"></textarea>
+  <textarea class="sr" id="nameIn" rows="1" readonly autocomplete="off" spellcheck="false" aria-label="이름"></textarea>
+  <textarea class="sr" id="bodyIn" rows="1" readonly autocomplete="off" spellcheck="false" aria-label="글"></textarea>
   <div class="measure" id="measure"></div>
 
   <script src="assets/vendor/gsap.min.js"></script>
