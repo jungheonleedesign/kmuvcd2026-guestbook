@@ -53,13 +53,18 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* ---------- 메뉴: [ GRID ]  [ ROW ] ---------- */
 .menu { display: flex; gap: 1.6em; z-index: 10; }
-.menu button { position: relative; letter-spacing: .04em; background-color: var(--paper); padding: .24em .9em; }   /* 위아래 괄호 ↔ 글자 여백 .32 → .24em(작가 2026-12-14 "약간만 줄일거야") */
-/* 틀 = 위아래 괄호(작가 2026-12-14 "양옆 괄호가 아니라, 위아래 괄호를 만들어서, 씨실이 걸려있는듯한 연출" → '꺾인 선'):
-   위 선은 양끝이 아래로, 아래 선은 양끝이 위로 짧게 꺾임. 1px 회색. 양옆은 열려 있음 */
-.menu button::before, .menu button::after { content: ""; position: absolute; left: 0; right: 0; height: .28em; border: 1px solid var(--mute); pointer-events: none; z-index: 0; }
+.menu button { position: relative; letter-spacing: .04em; background-color: var(--paper); padding: .24em .9em; }
+/* 틀 = 위아래 괄호(작가 2026-12-14 "아니, 그 이전, [ ] 모양으로 복구" → "아니, 대괄호가 위아래로 있어야지"): 계단·베틀 틀 전의 모양(6e525f4)으로.
+   위 선은 양끝이 아래로, 아래 선은 양끝이 위로 짧게 꺾임. 회색. 양옆은 열려 있음. 괄호 1 → 2px, 사선 실 1 → .5px(작가 2026-12-14 "대괄호는 지금보다 두껍게, 실은 더 얇게") */
+.menu button::before, .menu button::after { content: ""; position: absolute; left: 0; right: 0; height: .28em; border: 1.3px solid var(--ink);   /* 검정(작가 2026-12-14 "1.5px로 괄호를 설정하고, 색을 검은색으로"), 1.5 → 1.3px("0.2px만 더 얇게") */ pointer-events: none; z-index: 0; }
 .menu button::before { top: 0; border-bottom: 0; }
 .menu button::after { bottom: 0; border-top: 0; }
-/* 고른 것: 버튼 아래 끝에 글자 색 한 올 */
+/* 버튼 실(작가 2026-12-14 "버튼 내부 글자와 대괄호까지를 로고에서처럼 실로 전부 연결 … 획의 끝과 끝을 연결"):
+   로고 '거듭²나( ╱ )'처럼 아래 괄호 → 글자 획들 → 위 괄호를, 한 획의 끝에서 다음 획의 처음으로 가는 가는 실로 이음(app.js btnThread).
+   글자·괄호 뒤(획 위를 지나는 부분은 획에 가려짐). 채움(호버·고른 보기) 안에는 실 없음 = 단색 */
+.menu button:not(.sw) { isolation: isolate; }
+.bthr { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: -1; }
+.bthr path { fill: none; stroke: var(--ink); stroke-width: .15px; stroke-linecap: round; }   /* 글자와 같은 색, 굵기만 얇게(작가 2026-12-14) */
 /* 고른 보기(GRID/ROW): 틀 안이 실 색으로 꽉 차 있음(작가 2026-12-14 "grid row에서 선택되어있는 부분은 컬러로 채워져있게").
    고르는 순간은 바로 참, 다른 쪽을 고르면 원래 호버처럼 위 올부터 풀림 */
 #viewMenu button.on .fill { display: block; }
@@ -72,7 +77,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .menu button.on .fill { display: none; }   /* 지금 고른 보기는 가리켜도 채우지 않음 */
 .menu button.on { cursor: default; }
 .menu button.down { transform: translateY(2px); }   /* 누름: 아래로 내려왔다가 올라옴(입체감 없음, app.js press()). 정수 px여야 채움 올 사이가 안 비침 */
-.lab { position: absolute; white-space: nowrap; font-weight: inherit; color: var(--on); }   /* 안쪽 여백은 app.js가 버튼과 같게 */
+.lab { position: absolute; white-space: nowrap; font-weight: inherit; color: var(--on); --mute: var(--on); }
+   /* 안쪽 여백은 app.js가 버튼과 같게 */
 .menu.view { position: absolute; top: var(--m); left: calc((var(--fw) + var(--sc) / 2) / 2); transform: translateX(-50%); }   /* 왼쪽 섹션(화면 끝 ~ 쓰는 단 옆 날실)의 가운데 */
 
 /* ---------- 판 ---------- */
@@ -215,7 +221,7 @@ body.grid .bar.y, body.row .bar.x { display: none; }
 .cover.on { display: block; }
 /* 랜딩(작가 2026-12-14 "로고를 크게 넣고, 방명록을 작게 적을거야"): 큰 로고 + 그 아래 작은 '방명록'. 바탕색 라벨이라 날실·천 위에서도 읽힘 */
 .cvMark { position: absolute; left: 50%; top: var(--cvy); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: var(--cvg);
-  background: var(--paper); padding: var(--cvp) calc(var(--cvp) * 1.6); }
+  padding: var(--cvp) calc(var(--cvp) * 1.6); }   /* 바탕 상자 없앰(작가 2026-12-14 피드백 "흰박스가 약간 이질적"): 로고 ~ 버튼 자리에서만 가로실이 안 보임(app.js coverHole·drawCoverFrame clip), 세로실은 보임 */
 .cvMark .logo { display: block; height: var(--cvl); width: auto; aspect-ratio: 182.93 / 25.69; fill: var(--tc); }
 .cvGo { font-size: var(--cvb); }   /* 방명록임은 버튼 문구로(작가 2026-12-14 '로고와 충돌' → '버튼 문구로') */   /* [ 시작하기 ]: 메뉴 버튼과 같은 위아래 괄호·호버 채움·누름(작가 2026-12-14 "시작하기 버튼을 넣을거야") */
 .cvCloth { position: absolute; left: 0; top: 0; display: block; }   /* 씨실(가로 실)만 옅게, 날실은 그대로 — app.js COVER.weftA */
