@@ -1,0 +1,219 @@
+/* 방명록 — 위빙의 두 특성으로 다시 짠 판 (2026-12-07)
+   글이 메인(Monoplex KR), 실이 서브(Geodeup2, 영수증 웹과 같은 위빙 후가공).
+   GRID = 조직도(교차): 세로 날실 = 시간(그래픽팀 5번 실), 가로 씨실 = 후기 하나.
+          칸마다 씨실이 위면 그 글자의 Geodeup 실, 날실이 위면 Monoplex 글자(평직, 한 칸 건너 하나). 가리키면 그 줄이 전부 글로.
+   ROW  = 북의 왕복: 후기 하나 = 북이 한 번 지나간 줄(줄마다 방향이 바뀜), 양 끝 식서에서 실이 꺾여 다음 줄로. 최근 줄이 맨 위.
+   쓰는 단 옆: 쓰는 동안 그 글의 실이 위→아래로 같이 쳐짐(영수증 웹 화면처럼 글자 + 좌우 반전본).
+   레퍼런스(구조만): 197 60%(고정폭 하나·미색·대괄호 메뉴·번호) / Signal-A 30%(ROW의 번호·이름·글·시각 열) / Deji 10%(자 눈금).
+   크기는 app.js가 화면에 맞춰 정해요. 블러·필터·셰이더는 쓰지 않아요. */
+
+@font-face {
+  font-family: "Geodeup2";
+  src: url("assets/fonts/Geodeup2-Regular.otf") format("opentype");
+  font-display: block;
+}
+@font-face {
+  font-family: "Monoplex KR";
+  src: url("assets/fonts/MonoplexKR-Regular.ttf") format("truetype");
+  font-display: block;
+}
+
+:root {
+  --fs: 15px;      /* 기본 글자 */
+  --wf: 24px;      /* 쓰는 글자 */
+  --m: 27px;       /* 바깥 여백 */
+  --fw: 1200px;    /* 판 폭 */
+  --lw: 576px;     /* 쓰는 단 폭 */
+  --sc: 90px;      /* 쓰는 단 옆 실 자리 폭 */
+  --ft: 28px;      /* 쓰는 단 옆 실 글자 크기 */
+  --t: 11px;       /* 날실(5번 실) 굵기 */
+  --cw: 19px;      /* 조직도 칸 폭 */
+  --ch: 42px;      /* 조직도 칸 높이 */
+  --gf: 19px;      /* 조직도 실 글자 크기 */
+  --wt: 7px;       /* 조직도 날실 굵기 */
+  --rf: 14px;      /* ROW 실 글자 크기 */
+  --lh: 21px;      /* ROW 글 줄 높이 */
+  --ww: 120px; --aw: 90px;   /* ROW 열: 닉네임 · 시각 */
+  /* 색: 바탕 연청록 하나로 고정(작가 2026-12-13). 실 색은 글마다(theme.js THREADS) → --tc를 줄마다 바꿔요.
+     여기 --tc는 버튼 호버 채움·스크롤 막대 토막 색 */
+  --ink: #111111;
+  --mute: #8a8a8a;
+  --paper: #fafafa;   /* 미색(작가 2026-12-14 "페이지 색을 흰색(미색)으로") */
+  --tc: #263a80;
+  --cvf: 130px; --cvy: 40vh;   /* 표지 글자 크기·자리(app.js buildCover가 화면에 맞춤) */
+  --on: #fafafa;   /* 실 색 위 글자(버튼 호버 채움 안·GRID 펼침 띠 위의 글자) */
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); }
+body { font-family: "Monoplex KR", monospace; font-size: var(--fs); line-height: 1.45; user-select: none; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.sr { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; resize: none; caret-color: transparent; }
+.measure { position: absolute; left: -9999px; top: 0; visibility: hidden; line-height: var(--lh); white-space: pre-wrap; word-break: break-all; }
+
+/* ---------- 메뉴: [ GRID ]  [ ROW ] ---------- */
+.menu { display: flex; gap: 1.6em; z-index: 10; }
+.menu button { position: relative; letter-spacing: .04em; background-color: var(--paper); padding: .15em .2em; }
+.menu button::before, .menu button::after { display: inline-block; color: var(--mute); }
+.menu button::before { content: "["; margin-right: .9em; }
+.menu button::after { content: "]"; margin-left: .9em; }
+/* 고른 것: 버튼 아래 끝에 글자 색 한 올 */
+.menu button.on { background-image: linear-gradient(var(--ink), var(--ink)); background-size: 100% 1px; background-position: 0 100%; background-repeat: no-repeat; }
+/* 가리키면: 버튼 바탕에 실 색 올이 아래부터 한 올씩, 좌우 번갈아(북의 왕복) 짜여 채워짐. 벗어나면 위 올부터 풀림(app.js fills()) */
+.fill { position: absolute; pointer-events: none; }
+.fill i { position: absolute; left: 0; width: 100%; overflow: hidden; font-style: normal; background: var(--tc); clip-path: inset(0 100% 0 0); transition: clip-path .12s steps(4) var(--out); }
+.fill i.rl { clip-path: inset(0 0 0 100%); }
+.menu button:hover .fill i { clip-path: inset(0); transition-delay: var(--in); }
+.menu button.on .fill { display: none; }   /* 지금 고른 보기는 가리켜도 채우지 않음 */
+.menu button.on { cursor: default; }
+.lab { position: absolute; white-space: nowrap; font-weight: inherit; color: var(--on); }   /* 안쪽 여백은 app.js가 버튼과 같게 */
+.lab::before, .lab::after { display: inline-block; }
+.lab::before { content: "["; margin-right: .9em; }
+.lab::after { content: "]"; margin-left: .9em; }
+.menu.view { position: absolute; top: var(--m); left: calc((var(--fw) + var(--sc) / 2) / 2); transform: translateX(-50%); }   /* 왼쪽 섹션(화면 끝 ~ 쓰는 단 옆 날실)의 가운데 */
+
+/* ---------- 판 ---------- */
+/* 판은 쓰는 단 옆 날실까지: GRID 날실이 그 선까지 이어져요(ROW는 --fw 안에서만) */
+.field { position: absolute; left: 0; top: 0; width: calc(var(--fw) + var(--sc) / 2); height: 100%; overflow: hidden; cursor: grab; touch-action: none; }
+.field.drag { cursor: grabbing; }
+.layer { position: absolute; inset: 0; overflow: hidden; }
+#rowLayer { display: none; right: auto; width: var(--fw); }
+body.row #rowLayer { display: block; }
+body.row #gridLayer { display: none; }
+
+/* GRID: 조직도 */
+.plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.warps, .rows { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+/* 날실 = 시간(한 가닥 = 5분). 그래픽팀 5번 실 원래 색 그대로(연하게, 작가 2026-12-13 "grid배경 실은 이전처럼 연하게"). 평직 교차 조각(.ov)도 같은 원래 색. 판 위쪽·오른쪽 빈 날실 = 아직 안 짠 시간 */
+.warps i { position: absolute; width: var(--wt); background: url("assets/thread/warp05.svg") 0 0 / 100% auto repeat-y; }
+/* 씨실 = 후기 한 줄. 칸 = 글자 하나 */
+.grow { position: absolute; height: var(--ch); }
+.grow.lift { z-index: 5; }
+/* 가리킴은 접힌 부분(이름표 + 실)에서만 (작가 2026-12-09 "grid에서 호버를 인식하는 부분을 접힌부분으로 한정하자").
+   펼친 뒤에는 보이는 펼침 띠 위도 가리킴으로 셈(글을 따라 읽는 동안 안 접히게). 빈 그림 상자는 판 끌기로 넘어감 */
+.grow, .grow * { pointer-events: none; }
+.grow .lbb, .grow .pp, .grow.lift .fb, .grow.lift .tb { pointer-events: auto; }   /* 펼친 글이 아래 줄들 위로 내려와 덮음 */
+.grow svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.grow .pp { fill: var(--paper); }                       /* 씨실(이 글의 실): 날실을 덮음 */
+.grow .ov { position: absolute; top: 0; height: var(--ch); width: var(--wt); background: url("assets/thread/warp05.svg") 0 var(--by, 0) / 100% auto repeat-y; pointer-events: none; }   /* 평직: 실 위로 지나가는 날실 */
+.grow .g { font-family: "Geodeup2"; font-size: var(--gf); fill: var(--tc, var(--ink)); }   /* 실 색 = 그 글의 색(.grow에 --tc) */
+.grow .m { font-family: "Monoplex KR"; font-size: var(--fs); fill: var(--ink); }
+.grow .lbb { fill: var(--paper); }
+.grow .lb { font-family: "Monoplex KR"; font-size: var(--fs); fill: var(--ink); }
+.grow .lb .anon { fill: var(--mute); }
+.grow .at { font-family: "Monoplex KR"; font-size: var(--fs); fill: var(--mute); }
+/* 평소: 조직도(씨실이 위인 칸 = 미색 바탕 위 Geodeup 실, 날실이 위인 칸 = 날실). 가리키거나 누르면 미색 띠 위에 그 줄의 글 전체 */
+.grow .fb { fill: var(--paper); }   /* 펼침 띠 = 닉네임 칸과 같은 바탕색(작가 2026-12-14 "색이 너무 튀어. 닉네임 배경과 같은색으로"), 그 위 글 = 닉네임과 같은 글자색 */
+.grow .full .m { fill: var(--ink); }
+.grow .full .tb { fill: var(--paper); }   /* 작성 시각 칸: 띠 바로 뒤, 바탕색 위 회색 글자(글과 따로) */
+.grow .full .at.out { fill: var(--mute); }
+/* 펼침 띠(.full)는 따로 위 겹에 있고, app.js가 왼쪽부터 펼치고 접어요 */
+/* 판 아래 날짜·시각: 그 시각의 날실 자리에서 시작 */
+/* 천(날실)은 이 띠 위에서 끝나고, 띠 안에 한 시간 단위 날짜·시각(오른쪽 아래 시계와 같은 줄) */
+.taxis { position: absolute; left: 0; right: 0; bottom: 0; height: var(--bh); background: var(--paper); pointer-events: none; }
+.taxisIn { position: absolute; left: 0; bottom: var(--m); width: 0; height: 1.45em; }
+.taxisIn span { position: absolute; top: 0; white-space: nowrap; color: var(--mute); }
+
+/* ROW: 북의 왕복 */
+.rplane { position: absolute; left: 0; top: 0; width: 100%; }
+#rowShift { position: absolute; left: 0; top: 0; width: 100%; }
+.rline { position: absolute; left: 0; width: var(--fw); }
+.rline .rt { position: absolute; display: flex; gap: 1.2em; line-height: var(--lh); }
+.rt .who { flex: 0 0 var(--ww); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt .who.anon { color: var(--mute); }
+.rt .t { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; word-break: break-all; }
+.rt .at { flex: 0 0 var(--aw); color: var(--mute); text-align: right; white-space: nowrap; }
+.rth { position: absolute; left: 0; top: 0; overflow: visible; }
+.rth text { font-family: "Geodeup2"; font-size: var(--rf); fill: var(--tc, var(--ink)); }
+/* 식서: 양 끝 날실. 씨실이 여기서 꺾여요 */
+.selv i { position: absolute; top: 0; height: 100%; width: var(--wt); background: url("assets/thread/warp05c.svg") 0 0 / 100% auto repeat-y; }
+
+/* ---------- 스크롤 위치: 고정 길이 막대(5번 실) + 진한 구간 = 지금 보이는 범위 ---------- */
+.bar { position: absolute; z-index: 9; cursor: default; touch-action: none; }
+.bar::after { content: ""; position: absolute; inset: -14px 0; }   /* 누르는 자리: 가는 실보다 넓게(보통 스크롤 막대 폭쯤) */
+.bar.y::after { inset: 0 -14px; }
+body.bardrag, body.bardrag * { user-select: none; }
+/* 진한 구간 = 그래픽팀 2번 실 모양 한 토막(굵기 15px). 양옆 테두리(바탕색)가 5번 실을 살짝 끊어 여백을 만듦 */
+.bar i { position: absolute; border: 0 solid var(--paper); background-clip: content-box; background-color: var(--paper); }
+.bar.x { left: 0; width: calc(var(--fw) + var(--sc) / 2); z-index: 6; bottom: calc(var(--m) + var(--fs) * 2.2); height: 5px; background: url("assets/thread/weft05c.svg") 0 0 / auto 100% repeat-x; }
+.bar.x i { top: -5px; height: 15px; border-width: 0 6px; }
+.bar.x i::before { -webkit-mask: url("assets/thread/thread02.svg") 0 0 / auto 100% repeat-x; mask: url("assets/thread/thread02.svg") 0 0 / auto 100% repeat-x; }
+.bar.y { left: calc(var(--m) * .45); top: 0; bottom: 0; width: 5px; background: url("assets/thread/warp05c.svg") 0 0 / 100% auto repeat-y; }
+.bar.y i { left: -5px; width: 15px; border-width: 6px 0; }
+.bar.y i::before { -webkit-mask: url("assets/thread/thread02v.svg") 0 0 / 100% auto repeat-y; mask: url("assets/thread/thread02v.svg") 0 0 / 100% auto repeat-y; }
+/* 토막 = 2번 실 모양, 색 = --tc(남색) */
+.bar i::before { content: ""; position: absolute; inset: 0; background: var(--tc); }
+body.grid .bar.y, body.row .bar.x { display: none; }
+
+/* ---------- 쓰는 단 옆: 아직 안 짠 날실 + 지금 쓰는 글의 실 ---------- */
+.edge { position: absolute; top: 0; bottom: 0; left: calc(var(--fw) + var(--sc) / 2 - var(--t) / 2); width: var(--t); background: url("assets/thread/warp05c.svg") 0 0 / 100% auto repeat-y; z-index: 7; }
+.strand { position: absolute; top: 0; bottom: 0; left: calc(var(--fw) + var(--sc) / 2 - var(--ft)); width: calc(var(--ft) * 2); overflow: hidden; z-index: 8; pointer-events: none; }
+.strandIn { position: absolute; left: 0; top: var(--m); width: 100%; background: var(--paper); }   /* 짜인 만큼 날실을 덮어요 */
+.strandIn > * { display: block; width: 100%; height: var(--ft); }
+.strandIn > .sg { background: var(--tc); -webkit-mask: var(--g) 0 0 / 100% 100% no-repeat; mask: var(--g) 0 0 / 100% 100% no-repeat; }   /* 실 글자 모양으로 오려 지금 쓰는 글의 실 색(.strandIn에 --tc)을 칠함 */
+
+/* ---------- 아래: 시각(초 단위) ---------- */
+.clock { position: absolute; right: 0; bottom: var(--m); color: var(--mute); }
+
+/* ---------- 쓰는 단 ---------- */
+.loom { position: absolute; top: 0; bottom: 0; right: var(--m); width: var(--lw); }
+.brand { position: absolute; top: var(--m); right: 0; display: flex; align-items: center; gap: .9em; z-index: 10; }
+.brand .logo { display: block; height: calc(var(--fs) * 2.4); width: auto; }
+.sheet { position: absolute; left: 0; right: 0; top: 30%; font-size: var(--wf); line-height: 1.6; }
+.sheet .head { display: flex; gap: 1.1em; align-items: baseline; padding-bottom: .35em; border-bottom: 1px solid var(--ink); }
+.sheet .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; cursor: text; }
+.sheet .pick { margin-left: auto; flex: 0 0 auto; font-size: var(--fs); color: var(--mute); white-space: pre; }
+/* 글 자리 표지(작가 2026-12-09 '글 자리 표지 + 줄' → "'남길말'이 사라지지 않게 하자. 내용은 왼쪽 공간에서만 쳐지게"):
+   닉네임 줄과 같은 짜임(글 | 회색 표지, 첫 줄 기준선 맞춤). 표지는 늘 보이고 글은 표지 왼쪽 단 안에서만 줄바꿈 */
+.sheet .body { display: flex; gap: 1.1em; align-items: baseline; margin-top: .7em; padding-bottom: .35em; border-bottom: 1px solid var(--ink); cursor: text; }   /* 높이 = 100자 기준(app.js sizeBody) */
+.sheet .body .col { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-all; }
+/* 빈 칸 안내(작가 2026-12-14 "닉네임 이렇게 대신에 좌측에 '이름을 입력해주세요' '방명록을 남겨주세요' 이렇게 흐린글씨로 나타나게. 커서와 함께"):
+   치는 자리(커서 바로 뒤)에 흐린 글씨, 한 자라도 치면 숨음. 오른쪽 '닉네임'·'남길말' 표지는 없앰 */
+.sheet .ph { color: #c2c2c2; margin-left: .2em; pointer-events: none; white-space: nowrap; }
+.sheet .has .ph { display: none; }
+/* 표지 두 줄(작가 2026-12-13 "남길말 / (영문불가)로 바꾸고, 타입 영역도 그만큼 넓히자"): 한 줄 "남길 말 (영문불가)"보다 좁아진 만큼 글 단이 넓어짐. 오른쪽 끝 맞춤(닉네임 표지와 같은 끝) */
+.sheet .body .pick { text-align: right; line-height: 1.6; }
+/* "남길말" 윗선 = 쓴 글 첫 줄 글자 윗선(작가 2026-12-13 "남길말 부분을 방명록 작성했을때 폰트의 윗부분과 정렬을 맞추자").
+   Monoplex 한글 윗선은 줄 높이 1.6에서 줄 상자 위로부터 글자 크기 × 0.39(실측: 줄간 반 0.21 + 글꼴 윗선 0.95 − 한글 윗선 0.77) → 크기 차이만큼 내림 */
+.sheet .body { align-items: flex-start; }
+.sheet .body .pick { margin-top: calc((var(--wf) - var(--fs)) * .39); }
+.end { display: inline-block; width: 0; height: 1em; }
+/* [ 완료 ]  [ 처음으로 ] */
+.menu.acts { margin-top: 1.1em; font-size: var(--fs); }
+/* 실 색 고르기: 같은 줄 오른쪽 끝, 버튼 모양은 메뉴와 같음(작가 2026-12-14 "일단 버튼은 유지"). 글자 = 그 실 색, 호버 채움도 그 색(버튼에 --tc) */
+.menu button { white-space: nowrap; }
+/* 좁은 화면(1280)에서도 한 줄: 간격·괄호 안쪽을 화면 폭에 따라 줄임 */
+.menu.acts { gap: min(1.6em, 1.25vw); }
+/* 색 견본(작가 2026-12-14 "색 자체는 geodeup으로 가고, 배경만 그 색으로"): 그 실 색 직사각형 위에 그 색 이름을 Geodeup 실(글자 + 축 기준 반전본)로, 실은 바탕색.
+   가리키면 메뉴 버튼과 같은 채움(아래 올부터 좌우 번갈아)으로 뒤집힘: 바탕색 위 그 실 색 실 + 그 색 테두리. 고른 것 = 아래 끝 글자색 한 올 */
+.tones { display: flex; align-items: center; gap: .7em; margin-left: auto; padding-left: .4em; }
+.menu .sw { padding: 3px 0 6px; }
+.menu .sw::before, .menu .sw::after, .sw .lab::before, .sw .lab::after { content: none; }
+.sw svg { display: block; }
+.sw rect { fill: var(--tc); }
+.sw text { font-family: "Geodeup2"; fill: var(--paper); }
+.sw .fill i { background: var(--paper); }
+.sw .lab rect { fill: var(--paper); stroke: var(--tc); stroke-width: 2px; }
+.sw .lab text { fill: var(--tc); }
+
+/* 커서: 글 끝의 세로 막대 */
+.shuttle { position: absolute; left: 0; top: 0; width: 2px; height: var(--wf); background: var(--ink); pointer-events: none; }
+.shuttle.rest { animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { visibility: hidden; } }
+.shuttle.nudge { animation: nudge 180ms step-end; }
+/* 글에 영문을 치면 표지의 (영문불가)가 글자색으로 진해지며 커서와 같이 움찔(작가 2026-12-09 '표지 (한글) + 칠 때 강조') */
+.sheet .pick .ko { position: relative; }
+.sheet .pick .ko.warn { color: var(--ink); animation: koNudge 180ms step-end; }
+@keyframes koNudge { 0% { left: 3px; } 50% { left: -3px; } 100% { left: 0; } }
+@keyframes nudge { 0% { margin-left: 5px; } 50% { margin-left: -5px; } 100% { margin-left: 0; } }
+
+/* ---------- 표지(작가 2026-12-13 "표지도 만들어봐야해. 처음 웹을 본 관객이 방명록임을 인지하게" → 2026-12-14 "커서를 없앨거고, 쌓임/밀도로 진행해보자") ----------
+   처음 켤 때·'처음으로' 때 화면 전체를 덮음. 아래 = 남긴 글의 실이 한 사람 한 줄씩 쌓인 천(최근이 위, 각자의 색).
+   천이 정해진 높이에 닿으면 줄이 좁아지며 촘촘해짐(바디로 조이듯). 위 빈 자리(아직 안 짠 곳) 가운데에 '방명록'. 안내 글·커서 없음.
+   아무 키·클릭이면 GRID↔ROW 전환과 같은 문법(위 올부터 좌우 번갈아)으로 풀려요 */
+.cover { position: fixed; inset: 0; z-index: 50; background: var(--paper); display: none; cursor: default; }
+.cover.on { display: block; }
+.cvBrand { position: absolute; top: calc(var(--m) - .25em); right: calc(var(--m) - .5em); display: flex; align-items: center; gap: .9em; padding: .25em .5em; background: var(--paper); }   /* 바탕을 깔아 날실 위에서도 읽히게(자리는 쓰는 화면과 같음) */
+.cvBrand .logo { display: block; height: calc(var(--fs) * 2.4); width: auto; }
+.cvTitle { position: absolute; left: 50%; top: var(--cvy); transform: translate(-50%, -50%); margin: 0; font-weight: 400; font-size: var(--cvf); line-height: 1; letter-spacing: .02em; white-space: nowrap; background: var(--paper); padding: .12em .3em .16em; }   /* 바탕색 라벨: 날실·천 위에서도 읽힘 */
+.cvCloth { position: absolute; left: 0; top: 0; display: block; }

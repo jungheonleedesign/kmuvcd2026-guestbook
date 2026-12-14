@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방명록</title>
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+</head>
+<body class="row">
+  <!-- 왼쪽: 판(쌓인 글) -->
+  <main class="field" id="field">
+    <!-- GRID = 조직도: 세로 날실 = 시간, 가로 씨실 = 후기 하나 -->
+    <div class="layer" id="gridLayer">
+      <div class="plane" id="plane"><div class="warps" id="warps"></div><div class="rows" id="gridRows"></div></div>
+      <!-- 판 아래: 날실(시간)의 날짜·시각 -->
+      <div class="taxis"><div class="taxisIn" id="taxis"></div></div>
+    </div>
+    <!-- ROW = 북의 왕복: 후기 하나 = 북이 한 번 지나간 줄, 양 끝에서 실이 꺾여 다음 줄로 -->
+    <div class="layer" id="rowLayer">
+      <div class="selv" id="selv"><i></i><i></i></div>
+      <div class="rplane" id="rowPlane"><div id="rowShift"></div></div>
+    </div>
+  </main>
+  <!-- 스크롤 위치: GRID = 아래 날짜 띠의 가로 막대, ROW = 왼쪽 세로 막대 -->
+  <div class="bar x" id="barX"><i></i></div>
+  <div class="bar y" id="barY"><i></i></div>
+  <nav class="menu view" id="viewMenu"><button data-view="grid"><span>GRID</span></button><button data-view="row" class="on"><span>ROW</span></button></nav>
+
+  <!-- 판과 쓰는 단 사이: 아직 안 짠 날실(5번 실) 위로 지금 쓰는 글의 실이 위→아래로 쳐짐 -->
+  <i class="edge" id="edge"></i>
+  <div class="strand" id="strand"><div class="strandIn" id="strandIn"></div></div>
+
+  <!-- 오른쪽: 쓰는 단 -->
+  <section class="loom" id="loom">
+    <!-- 오른쪽 위: 과제전 로고(파일을 assets/logo/logo.svg로 넣으면 보임) + 짧은 설명 -->
+    <div class="brand"><img class="logo" src="assets/logo/logo.svg" alt="" onerror="this.remove()"><span>2026-2 KMUVCD 과제전</span></div>
+    <div class="sheet" id="sheet">
+      <div class="head">
+        <span class="name" id="nameLine"><span class="text" id="nameText"></span><span class="end"></span><span class="ph">이름을 입력해주세요</span></span>
+      </div>
+      <div class="body" id="bodyLine"><span class="col"><span class="text" id="bodyText"></span><span class="end"></span><span class="ph">방명록을 남겨주세요</span></span><span class="pick" aria-hidden="true"><span class="ko" id="koHint">(영문불가)</span></span></div>
+      <nav class="menu acts"><button data-act="done"><span>완료</span></button><button data-act="home"><span>처음으로</span></button>
+        <span class="tones" id="tones"><button class="sw" data-tone="#0e6c7b" style="--tc:#0e6c7b" aria-label="진청록"></button><button class="sw" data-tone="#4369b2" style="--tc:#4369b2" aria-label="파랑"></button><button class="sw" data-tone="#263a80" style="--tc:#263a80" aria-label="남색"></button></span></nav>
+    </div>
+    <i class="shuttle rest" id="shuttle"></i>
+    <div class="clock" id="clock"></div>
+  </section>
+
+  <!-- 표지: 처음 켤 때와 '처음으로' 때 화면 전체를 덮음. 아무 키·클릭이면 올 단위로 풀리며 쓰는 화면으로.
+       아래 천 = 남긴 글이 한 사람 한 줄씩 쌓인 것(최근이 위). 글이 늘수록 촘촘해짐 -->
+  <div class="cover on" id="cover">
+    <canvas class="cvCloth" id="cvCloth"></canvas>
+    <div class="cvBrand"><img class="logo" src="assets/logo/logo.svg" alt="" onerror="this.remove()"><span>2026-2 KMUVCD 과제전</span></div>
+    <h1 class="cvTitle">방명록</h1>
+  </div>
+
+  <textarea class="sr" id="nameIn" rows="1" autocomplete="off" spellcheck="false" aria-label="이름"></textarea>
+  <textarea class="sr" id="bodyIn" rows="1" autocomplete="off" spellcheck="false" aria-label="글"></textarea>
+  <div class="measure" id="measure"></div>
+
+  <script src="assets/vendor/gsap.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
