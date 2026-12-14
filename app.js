@@ -353,7 +353,8 @@ function gridRowSVG(i, weave) {
 // → 토막을 1.5배(기준 폭의 1/4, 1080p에서 약 125px), 간격 0.08초(초당 12.5번)로. 짧은 글 3토막 0.32초, 100자 약 14토막 1.2초
 // 2026-12-14 다시 "아직도 글 펼쳐지는거 안끊기는데"(Chrome): 띠가 바탕색이 된 뒤로 끊긴 띠 끝이 안 보이고, 0.08초 박자·짧은 글 3토막은 한 번에 쓱 지나가 보였음
 // → 한 토막 0.12초(beat), 토막 수 = 띠 폭 / 9칸(3~8토막) → 토막 하나하나가 멈춰 보이게. 짧은 글 0.48초, 긴 글 최대 8토막 1.08초
-const FOLD = { cells: Infinity, refCells: 25, gap: 0.08, beat: 0.12, chunk: 9, minSteps: 3, maxSteps: 8 };
+// 같은 날 "지금은 또 너무 끊기네" → 가운데로: 한 토막 0.1초, 토막 = 7칸 폭, 3~10토막(짧은 글 0.4초, 긴 글 약 1.1초)
+const FOLD = { cells: Infinity, gap: 0.08, beat: 0.1, chunk: 7, minSteps: 3, maxSteps: 10 };
 const tsW = () => 11 * 0.528 * FS;
 function foldText(rec, CH, yb, win = Infinity) {
   const cw = (ch) => CW * (wM(ch) > FS * 0.8 ? 1 : 0.5), lim = FOLD.cells * CW + 0.01;
