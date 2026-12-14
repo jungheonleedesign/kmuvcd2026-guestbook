@@ -351,9 +351,10 @@ function gridRowSVG(i, weave) {
 // 작가 2026-12-09 "줄을 나누지 말자. 한줄로. 그리고 펼쳐지는 속도는 같게": cells = Infinity(한 줄). 속도 기준 = refCells칸 + 시각 폭이 lineT초
 // 2026-12-14 작가 "grid 호버했을때, 부드럽게 펼쳐지는 문제가 아직도 있어": 0.05초마다 약 80px(초당 20번)은 부드럽게 보였음
 // → 토막을 1.5배(기준 폭의 1/4, 1080p에서 약 125px), 간격 0.08초(초당 12.5번)로. 짧은 글 3토막 0.32초, 100자 약 14토막 1.2초
-const FOLD = { cells: Infinity, refCells: 25, lineT: 0.32, gap: 0.08, steps: 4 };
+// 2026-12-14 다시 "아직도 글 펼쳐지는거 안끊기는데"(Chrome): 띠가 바탕색이 된 뒤로 끊긴 띠 끝이 안 보이고, 0.08초 박자·짧은 글 3토막은 한 번에 쓱 지나가 보였음
+// → 한 토막 0.12초(beat), 토막 수 = 띠 폭 / 9칸(3~8토막) → 토막 하나하나가 멈춰 보이게. 짧은 글 0.48초, 긴 글 최대 8토막 1.08초
+const FOLD = { cells: Infinity, refCells: 25, gap: 0.08, beat: 0.12, chunk: 9, minSteps: 3, maxSteps: 8 };
 const tsW = () => 11 * 0.528 * FS;
-const foldMax = () => FOLD.refCells * CW + CW * 0.8 + tsW() + CW * 0.6;  // 속도 기준 폭(이 폭을 lineT초에)
 function foldText(rec, CH, yb, win = Infinity) {
   const cw = (ch) => CW * (wM(ch) > FS * 0.8 ? 1 : 0.5), lim = FOLD.cells * CW + 0.01;
   const lines = [];
@@ -446,11 +447,10 @@ function syncOpen(el, now = false) {
   if (on && !el.classList.contains("lift")) refold(el);
   const rs = [...el.querySelectorAll(".fcr")];
   el._on = on;
-  const Wb = +rs[0].dataset.w, M = foldMax(), n = rs.length;
-  // 모든 글이 같은 끊김 박자(한 토막 = lineT/steps초 = 0.08초, 토막 폭 ≤ 기준 폭/steps): 긴 글은 토막이 많아 오래, 짧은 글은 최소 3토막
-  // (작가 2026-12-09 "지금 100자 방명록이 펼쳐지는 속도가 짧은 후기에도 적용되면 좋겠어" → '끊김 박자를 100자와 같게')
-  // GSAP steps(n)은 시간을 n+1칸으로 나눠 n번째 칸에서 끝남 → (n+1)칸 × 0.05초로 둬야 토막 간격이 모두 0.05초
-  const st = Math.max(3, Math.ceil(FOLD.steps * Wb / M)), d = (st + 1) * FOLD.lineT / FOLD.steps;
+  const Wb = +rs[0].dataset.w, n = rs.length;
+  // 모든 글이 같은 끊김 박자(한 토막 = FOLD.beat초). 토막 수 = 띠 폭 / chunk칸, minSteps~maxSteps
+  // GSAP steps(n)은 시간을 n+1칸으로 나눠 n번째 칸에서 끝남 → (n+1)칸 × beat로 둬야 토막 간격이 모두 beat
+  const st = clamp(Math.ceil(Wb / (FOLD.chunk * CW)), FOLD.minSteps, FOLD.maxSteps), d = (st + 1) * FOLD.beat;
   const full = rs.every((r) => +r.getAttribute("width") >= Wb - 0.5);
   const wait = on || now || !full ? 0 : 0.5;
   gsap.killTweensOf(rs);
