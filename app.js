@@ -2194,7 +2194,7 @@ function moundReset(F) { if (!F) return; F.mT = 0; F.mK = -1; F.mFull = false; F
 // rest초 쉬고 → 모든 줄이 박자(BEAT.hold)마다 끊어 한 줄 내려가고(맨 아래 줄은 화면 밖으로) → 빈 맨 위 줄에 다음 글 실이 왼쪽부터 짜임 → 되풀이.
 // 다음 글 = 가장 최근 다음엔 가장 오래된 글부터 다시(남긴 글 전체를 끝없이 돌며 위로 쌓음). 새 글이 생긴 뒤 랜딩이 뜨면 그 새 글이 맨 먼저 짜임
 // 가로 자리 = 시간: 줄마다 앞 줄과의 시간 차(GRID 날실 칸)만큼 오른쪽으로, 화면 폭 x0~x1을 넘으면 왼쪽으로 돌아옴. 한 화면(줄 수)에 평균 한 번 가로지르게 줄임
-const LAND_GR = { scale: 2.25,   /* 2 → 1.5(작가 2026-12-16 "랜딩에서 실 크기 줄여보자") → × 1.5 = 2.25("맞춰서 방명록 가로방향 실도 키울거야": 세로실 배수 warps.k와 같이) */ x0: 0.04, x1: 0.58, rest: 1.2, down: 8, weave: 12, alpha: [0.45, 0.85], warps: { gap: 125 / 1080, fineDiv: 8, a: 0.6, fineA: 0.12, k: 1.5 } };   // k = 세로실 크기 배수(굵기·간격, 영수증 웹 drift.js와 같은 값, 작가 2026-12-16 "둘다 배경 세로실은 키울거고")   // 세로실 = 영수증 웹 랜딩(drift.js DRIFT.warps·warps())과 똑같이(작가 2026-12-16 "세로실도 영수증웹과 동일했으면 좋겠어"): 간격 = 화면 높이 × gap(최소 60px)을 화면 폭에 고르게, 그 사이 fineDiv등분, 진한 가닥 60%·흐린 가닥 12%, 굵기 WT. 날실 칸과 안 맞아서 실 위로 지나가는 날실 조각(평직)은 없앰   // alpha = 실 투명도 범위, 글마다 이 안에서 하나(작가 2026-12-16 "실을 좀만 흐리게 해보자. 영수증웹 랜딩에서처럼" — 영수증 랜딩 띠처럼 실마다 진하기가 조금씩 다름)   // rest = 쉼(초) · down = 내려가는 박자 수 · weave = 새 줄이 짜이는 박자 수 (Claude 값)
+const LAND_GR = { scale: 2.25,   /* 2 → 1.5(작가 2026-12-16 "랜딩에서 실 크기 줄여보자") → × 1.5 = 2.25("맞춰서 방명록 가로방향 실도 키울거야": 세로실 배수 warps.k와 같이) */ bal: { tip: 0.06, near: 0.08 },  rest: 1.2, down: 8, weave: 12, alpha: [0.45, 0.85], warps: { gap: 125 / 1080, fineDiv: 8, a: 0.6, fineA: 0.12, k: 1.5 } };   // k = 세로실 크기 배수(굵기·간격, 영수증 웹 drift.js와 같은 값, 작가 2026-12-16 "둘다 배경 세로실은 키울거고")   // 세로실 = 영수증 웹 랜딩(drift.js DRIFT.warps·warps())과 똑같이(작가 2026-12-16 "세로실도 영수증웹과 동일했으면 좋겠어"): 간격 = 화면 높이 × gap(최소 60px)을 화면 폭에 고르게, 그 사이 fineDiv등분, 진한 가닥 60%·흐린 가닥 12%, 굵기 WT. 날실 칸과 안 맞아서 실 위로 지나가는 날실 조각(평직)은 없앰   // alpha = 실 투명도 범위, 글마다 이 안에서 하나(작가 2026-12-16 "실을 좀만 흐리게 해보자. 영수증웹 랜딩에서처럼" — 영수증 랜딩 띠처럼 실마다 진하기가 조금씩 다름)   // rest = 쉼(초) · down = 내려가는 박자 수 · weave = 새 줄이 짜이는 박자 수 (Claude 값)
 const gLoop = { n: null, base: 0, T: 0 };                                   // 랜딩 g 흐름: 글 수가 바뀌면 처음부터
 // 랜딩 g의 기본 실(작가 2026-12-16 "지금 기본 실들을 넣자. 초반에 짧은 실들만 있을때, 긴 실도 임의로 넣자" → 질문 답: 글 = 과제전 수업명, 랜딩에만, 쌓이면 점점 줄어 없어짐).
 // 수업명 하나 = 짧은 실, 두세 개를 이으면 긴 실(BI ④ 수업 실을 묶어 엮듯). 판(GRID·ROW)과 기록에는 안 들어감.
@@ -2245,12 +2245,19 @@ function gridRowCanvas(F, it) {
   const c = cv.getContext("2d");
   c.setTransform(Z, 0, 0, Z, 0, 0);
   c.fillStyle = F.gPaper; c.fillRect(0, 0, W, CH);                          // 씨실 바탕(날실을 덮음)
-  c.font = `${GF}px "Geodeup2"`; c.fillStyle = it.c;
+  // 실(글자 + 위아래 반전본)은 따로 한 장에 불투명하게 그린 뒤 한 번만 흐리게 얹음.
+  // 반투명으로 글자와 반전본을 따로 찍으면 둘이 맞붙어 겹치는 가운데 줄만 두 번 칠해져 진한 띠가 생겼음(작가 2026-12-16 "배경의 실 그래픽에서 가운데 부분이 겹치는 문제")
+  const tv = document.createElement("canvas"); tv.width = cv.width; tv.height = cv.height;
+  const t = tv.getContext("2d");
+  t.setTransform(Z, 0, 0, Z, 0, 0);
+  t.font = `${GF}px "Geodeup2"`; t.fillStyle = it.c;
   const ys = js.map((j) => r1(hBase(lk[j % lk.length], GF, axis)));
+  cs.forEach((ch, j) => t.fillText(ch, xs[j], ys[j]));
+  t.save(); t.transform(1, 0, 0, -1, 0, CH); cs.forEach((ch, j) => t.fillText(ch, xs[j], ys[j])); t.restore();
   const h = [...String(it.seed)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
-  c.globalAlpha = LAND_GR.alpha[0] + (LAND_GR.alpha[1] - LAND_GR.alpha[0]) * ((h % 1000) / 999);   // 실만 흐리게(바탕 칸·날실 교차는 그대로)
-  cs.forEach((ch, j) => c.fillText(ch, xs[j], ys[j]));
-  c.save(); c.transform(1, 0, 0, -1, 0, CH); cs.forEach((ch, j) => c.fillText(ch, xs[j], ys[j])); c.restore();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = LAND_GR.alpha[0] + (LAND_GR.alpha[1] - LAND_GR.alpha[0]) * ((h % 1000) / 999);   // 실만 흐리게(바탕 칸은 그대로)
+  c.drawImage(tv, 0, 0);
   c.globalAlpha = 1;
   F.gRows.set(it.key, cv);
   return cv;
@@ -2258,7 +2265,7 @@ function gridRowCanvas(F, it) {
 function drawCoverGrid(F) {
   const { cv, d, vw, vh } = F, ctx = cv.getContext("2d");
   const R = Math.max(1, Math.round(vh / (LAND_GR.scale * CH))), S = vh / (R * CH), Z = d * S;   // 줄 수 정수 → 위아래 딱 맞게
-  const list = landList(R), N = list.length, lcol = list.map((it) => it.col);   // 남긴 글 + 기본 실(오래된 → 최근)
+  const list = landList(R), N = list.length;   // 남긴 글 + 기본 실(오래된 → 최근)
   if (F.gZ !== Z) { F.gZ = Z; F.gRows = new Map(); }
   if (!F.gPaper) F.gPaper = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#fafafa";
   const vwP = vw / S;
@@ -2283,13 +2290,41 @@ function drawCoverGrid(F) {
   const o = F.gO || 0, p = F.gP == null ? 1 : F.gP, q = F.gQ == null ? 1 : F.gQ;   // o = 맨 위 줄의 차례, p = 내려간 정도(0 → 1), q = 맨 위 새 줄이 짜인 정도
   // 차례 g(위로 갈수록 큼) → 글: g = 0이 가장 최근, 1이 가장 오래된 글, 2가 그다음 … (끝없이 돎)
   const mod = (a, n) => ((a % n) + n) % n, entOf = (g) => mod(N - 1 + g, N);
-  const range = lcol[N - 1] - lcol[0], avg = N > 1 && range > 0 ? range / (N - 1) : 1;
-  const span = vwP * (LAND_GR.x1 - LAND_GR.x0), k = span / (avg * R);
-  const xOf = (g) => { const i = entOf(g), c = Math.floor((N - 1 + g) / N), T = c * (range + avg) + lcol[i] - lcol[0]; return Math.round((vwP * LAND_GR.x0 + mod(T * k, span)) / CW) * CW; };   // 글자 칸에 맞춤
+  // 가로 자리 = 화면 가운데 축에 실 가운데를 맞춤(작가 2026-12-16 "랜딩화면의 실이 너무 왼쪽에만 치우쳐서 나와. 중앙을 기준으로 배치되게").
+  // 전에는 시간 따라 화면 폭 x0~x1(4~58%)에서 시작해 오른쪽으로 뻗어 왼쪽에 몰렸음. 로고·버튼과 같은 세로 축 → 길고 짧은 실이 좌우 대칭으로 쌓임
+  // 가로 자리 = 무작위 + 균형 잡기(작가 2026-12-16 "중앙정렬로 보이면 안돼. 무작위로 하되, 한쪽에만 쏠릴경우, 다음 실은 균형을 이루는 곳에서 나오게").
+  // 실을 줄 차례(g)대로 하나씩 놓음. 바로 앞 실들(같이 화면에 있게 될 R−1개)의 무게 중심(실 길이 = 무게)이 화면 가운데에서
+  // LAND_GR.bal.tip(화면 폭 비율)보다 쏠려 있으면 → 다음 실은 그 쏠림을 되돌리는 자리 둘레(± bal.near)에, 아니면 → 화면 어디든 고르게 무작위.
+  // 이웃 실과 이어질 조건은 없음. 자리는 g마다 한 번 정해 기억(내려가도 그대로)
+  const C = vwP / 2, M = vwP * 0.03, B = LAND_GR.bal;
+  const hz = (n, s) => { let h = (Math.imul(n | 0, 2654435761) ^ Math.imul(s, 40503)) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return (h >>> 0) / 4294967295; };
+  const wOf = (g) => gridRowCanvas(F, list[entOf(g)]).width / Z;
+  const gkey = vwP + "|" + R + "|" + N + "|" + Z + "|" + landList.key;
+  if (!F.gX || F.gX.key !== gkey) F.gX = { key: gkey, m: new Map(), lo: null, hi: null };
+  const X = F.gX;
+  const place = (g) => {
+    const w = wOf(g), lo = M, hi = Math.max(M, vwP - M - w);
+    let sw = 0, sm = 0;
+    for (let j = 1; j < R; j++) { const v = X.m.get(g - j); if (!v) break; sw += v.w; sm += v.w * (v.x + v.w / 2 - C); }
+    const lean = sw ? sm / sw : 0;                                           // 앞 실들 무게 중심 − 가운데(px)
+    let x;
+    if (Math.abs(lean) > vwP * B.tip) {
+      const cx = C - (lean * (sw + w)) / w;                                   // 이 자리면 무게 중심이 가운데로 돌아옴
+      x = cx - w / 2 + vwP * B.near * (hz(g, 2) * 2 - 1);
+    } else x = lo + (hi - lo) * hz(g, 1);
+    x = Math.min(Math.max(x, lo), hi);                                       // 화면 안(실이 화면보다 길면 왼쪽 여백부터)
+    X.m.set(g, { x, w });
+  };
+  const xOf = (g) => {
+    if (X.lo == null || g < X.lo) { X.m.clear(); X.lo = g - R; X.hi = X.lo - 1; }   // 처음·되감기: R줄 앞부터 다시 쌓음
+    while (X.hi < g) place(++X.hi);
+    if (X.m.size > 600) for (const k of X.m.keys()) { if (k < X.hi - R * 3) X.m.delete(k); else break; }   // 늘 켜 두므로 지난 자리는 버림
+    return Math.round(Math.round(X.m.get(g).x / CW) * CW * Z) / Z;           // 글자 칸에 맞춤
+  };
   const RR = p < 1 ? R + 1 : R, dy = -CH * (1 - p);
   for (let r = 0; r < RR; r++) {
     if (r === 0 && (p < 1 || q <= 0)) continue;
-    const g = o - r, i = entOf(g), rc = gridRowCanvas(F, list[i]), x = xOf(g), w = rc.width / Z, y = r * CH + dy;
+    const g = o - r, i = entOf(g), rc = gridRowCanvas(F, list[i]), w = rc.width / Z, x = xOf(g), y = r * CH + dy;
     if (r === 0 && q < 1) { const sw = Math.max(0, Math.round((w * q) / CW) * CW); if (sw > 0) { ctx.drawImage(rc, 0, 0, sw * Z, rc.height, x, y, sw, CH);} continue; }
     ctx.drawImage(rc, x, y, w, rc.height / Z);
   }
