@@ -2196,28 +2196,69 @@ function moundReset(F) { if (!F) return; F.mT = 0; F.mK = -1; F.mFull = false; F
 // 가로 자리 = 시간: 줄마다 앞 줄과의 시간 차(GRID 날실 칸)만큼 오른쪽으로, 화면 폭 x0~x1을 넘으면 왼쪽으로 돌아옴. 한 화면(줄 수)에 평균 한 번 가로지르게 줄임
 const LAND_GR = { scale: 2.25,   /* 2 → 1.5(작가 2026-12-16 "랜딩에서 실 크기 줄여보자") → × 1.5 = 2.25("맞춰서 방명록 가로방향 실도 키울거야": 세로실 배수 warps.k와 같이) */ x0: 0.04, x1: 0.58, rest: 1.2, down: 8, weave: 12, alpha: [0.45, 0.85], warps: { gap: 125 / 1080, fineDiv: 8, a: 0.6, fineA: 0.12, k: 1.5 } };   // k = 세로실 크기 배수(굵기·간격, 영수증 웹 drift.js와 같은 값, 작가 2026-12-16 "둘다 배경 세로실은 키울거고")   // 세로실 = 영수증 웹 랜딩(drift.js DRIFT.warps·warps())과 똑같이(작가 2026-12-16 "세로실도 영수증웹과 동일했으면 좋겠어"): 간격 = 화면 높이 × gap(최소 60px)을 화면 폭에 고르게, 그 사이 fineDiv등분, 진한 가닥 60%·흐린 가닥 12%, 굵기 WT. 날실 칸과 안 맞아서 실 위로 지나가는 날실 조각(평직)은 없앰   // alpha = 실 투명도 범위, 글마다 이 안에서 하나(작가 2026-12-16 "실을 좀만 흐리게 해보자. 영수증웹 랜딩에서처럼" — 영수증 랜딩 띠처럼 실마다 진하기가 조금씩 다름)   // rest = 쉼(초) · down = 내려가는 박자 수 · weave = 새 줄이 짜이는 박자 수 (Claude 값)
 const gLoop = { n: null, base: 0, T: 0 };                                   // 랜딩 g 흐름: 글 수가 바뀌면 처음부터
-function gridRowCanvas(F, i) {
-  const c0 = F.gRows.get(i);
+// 랜딩 g의 기본 실(작가 2026-12-16 "지금 기본 실들을 넣자. 초반에 짧은 실들만 있을때, 긴 실도 임의로 넣자" → 질문 답: 글 = 과제전 수업명, 랜딩에만, 쌓이면 점점 줄어 없어짐).
+// 수업명 하나 = 짧은 실, 두세 개를 이으면 긴 실(BI ④ 수업 실을 묶어 엮듯). 판(GRID·ROW)과 기록에는 안 들어감.
+// 개수 = 화면 줄 수 − 남긴 글 수(0 아래면 없음) → 글이 화면을 채울 만큼 쌓이면 사라짐. 영문·"II"는 Geodeup 실에 없어 빠짐
+const CLASS_NAMES = ["3D디지털그래픽스", "시각디자인워크숍 II", "경험디자인 II"];
+function landList(R) {
+  const N = entries.length, D = Math.max(0, R - N), key = N + "|" + D + "|" + (N ? entries[N - 1].at : 0);
+  if (landList.key === key) return landList.v;
+  const rnd = seededRandom(0x6a3d17), list = [];
+  const defs = [];
+  for (let k = 0; k < D; k++) {
+    const u = rnd(), m = u < 0.45 ? 1 : u < 0.8 ? 2 : 3, names = [];   // 짧은 실 45% · 두 수업 35% · 세 수업 20%
+    for (let j = 0; j < m; j++) names.push(CLASS_NAMES[Math.floor(rnd() * CLASS_NAMES.length)]);
+    const seed = 0x51ed + k * 7919;
+    defs.push({ key: "v" + k, t: names.join(" "), seed, c: THREADS[Math.floor(rnd() * THREADS.length)], gap: 2 + Math.floor(rnd() * 10) });
+  }
+  // 오래된 → 최근 순서. 기본 실은 가장 최근 글 앞에 고르게 끼움(가장 최근 글은 늘 맨 끝 = 맨 위)
+  const reals = entries.map((e, i) => ({ key: "e" + i, t: e.t, seed: e.s || e.at, c: colorOf(i), col: cols[i] }));
+  const head = reals.slice(0, Math.max(0, N - 1)), tail = reals.slice(Math.max(0, N - 1));
+  let di = 0;
+  const slots = head.length + 1;
+  for (let h = 0; h <= head.length; h++) {
+    const want = Math.round(D * (h + 1) / slots);
+    while (di < want) list.push(defs[di++]);
+    if (h < head.length) list.push(head[h]);
+  }
+  list.push(...tail);
+  // 가로 자리(날실 칸): 남긴 글은 그 시각, 기본 실은 앞 자리에서 gap칸 뒤(남긴 글 사이면 둘의 사이)
+  let last = null;
+  list.forEach((it, j) => {
+    if (it.col != null) { last = it.col; return; }
+    let nx = null; for (let q = j + 1; q < list.length; q++) if (list[q].col != null) { nx = list[q].col; break; }
+    const base = last == null ? (nx != null ? nx - it.gap * (D + 1) : 0) : last;
+    it.col = last = nx != null && last != null ? Math.min(base + it.gap, (base + nx) / 2) : base + it.gap;
+  });
+  landList.key = key; landList.v = list;
+  return list;
+}
+function gridRowCanvas(F, it) {
+  const c0 = F.gRows.get(it.key);
   if (c0) return c0;
   if (F.gRows.size > 300) F.gRows.clear();                                  // 늘 켜 두므로 그려 둔 줄이 쌓이지 않게
-  const Z = F.gZ, th = threadOf(i), lk = looksOf(i), W = th.W, axis = CH / 2;
+  const xs = [], cs = [], js = [];
+  let x0 = 0;
+  [...it.t].forEach((ch, j) => { if (!isThread(ch)) return; xs.push(r1(x0)); cs.push(ch); js.push(j); x0 += adv(ch, GF); });
+  const Z = F.gZ, lk = it.lk || (it.lk = looksFor(it.seed)), W = Math.max(CW, Math.ceil(x0)), axis = CH / 2;
   const cv = document.createElement("canvas"); cv.width = Math.ceil(W * Z); cv.height = Math.ceil(CH * Z);
   const c = cv.getContext("2d");
   c.setTransform(Z, 0, 0, Z, 0, 0);
   c.fillStyle = F.gPaper; c.fillRect(0, 0, W, CH);                          // 씨실 바탕(날실을 덮음)
-  c.font = `${GF}px "Geodeup2"`; c.fillStyle = colorOf(i);
-  const ys = th.js.map((j) => r1(hBase(lk[j], GF, axis)));
-  const e = entries[i], h = [...String((e && (e.at || e.s)) || i)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  c.font = `${GF}px "Geodeup2"`; c.fillStyle = it.c;
+  const ys = js.map((j) => r1(hBase(lk[j % lk.length], GF, axis)));
+  const h = [...String(it.seed)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
   c.globalAlpha = LAND_GR.alpha[0] + (LAND_GR.alpha[1] - LAND_GR.alpha[0]) * ((h % 1000) / 999);   // 실만 흐리게(바탕 칸·날실 교차는 그대로)
-  th.cs.forEach((ch, j) => c.fillText(ch, th.xs[j], ys[j]));
-  c.save(); c.transform(1, 0, 0, -1, 0, CH); th.cs.forEach((ch, j) => c.fillText(ch, th.xs[j], ys[j])); c.restore();
+  cs.forEach((ch, j) => c.fillText(ch, xs[j], ys[j]));
+  c.save(); c.transform(1, 0, 0, -1, 0, CH); cs.forEach((ch, j) => c.fillText(ch, xs[j], ys[j])); c.restore();
   c.globalAlpha = 1;
-  F.gRows.set(i, cv);                                                       // 평직 날실 조각은 놓이는 자리의 날실 진하기를 따라야 해서 drawCoverGrid에서 그림
+  F.gRows.set(it.key, cv);
   return cv;
 }
 function drawCoverGrid(F) {
-  const { cv, d, vw, vh } = F, ctx = cv.getContext("2d"), N = entries.length;
+  const { cv, d, vw, vh } = F, ctx = cv.getContext("2d");
   const R = Math.max(1, Math.round(vh / (LAND_GR.scale * CH))), S = vh / (R * CH), Z = d * S;   // 줄 수 정수 → 위아래 딱 맞게
+  const list = landList(R), N = list.length, lcol = list.map((it) => it.col);   // 남긴 글 + 기본 실(오래된 → 최근)
   if (F.gZ !== Z) { F.gZ = Z; F.gRows = new Map(); }
   if (!F.gPaper) F.gPaper = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#fafafa";
   const vwP = vw / S;
@@ -2242,13 +2283,13 @@ function drawCoverGrid(F) {
   const o = F.gO || 0, p = F.gP == null ? 1 : F.gP, q = F.gQ == null ? 1 : F.gQ;   // o = 맨 위 줄의 차례, p = 내려간 정도(0 → 1), q = 맨 위 새 줄이 짜인 정도
   // 차례 g(위로 갈수록 큼) → 글: g = 0이 가장 최근, 1이 가장 오래된 글, 2가 그다음 … (끝없이 돎)
   const mod = (a, n) => ((a % n) + n) % n, entOf = (g) => mod(N - 1 + g, N);
-  const range = cols[N - 1] - cols[0], avg = N > 1 && range > 0 ? range / (N - 1) : 1;
+  const range = lcol[N - 1] - lcol[0], avg = N > 1 && range > 0 ? range / (N - 1) : 1;
   const span = vwP * (LAND_GR.x1 - LAND_GR.x0), k = span / (avg * R);
-  const xOf = (g) => { const i = entOf(g), c = Math.floor((N - 1 + g) / N), T = c * (range + avg) + cols[i] - cols[0]; return Math.round((vwP * LAND_GR.x0 + mod(T * k, span)) / CW) * CW; };   // 글자 칸에 맞춤
+  const xOf = (g) => { const i = entOf(g), c = Math.floor((N - 1 + g) / N), T = c * (range + avg) + lcol[i] - lcol[0]; return Math.round((vwP * LAND_GR.x0 + mod(T * k, span)) / CW) * CW; };   // 글자 칸에 맞춤
   const RR = p < 1 ? R + 1 : R, dy = -CH * (1 - p);
   for (let r = 0; r < RR; r++) {
     if (r === 0 && (p < 1 || q <= 0)) continue;
-    const g = o - r, i = entOf(g), rc = gridRowCanvas(F, i), x = xOf(g), w = rc.width / Z, y = r * CH + dy;
+    const g = o - r, i = entOf(g), rc = gridRowCanvas(F, list[i]), x = xOf(g), w = rc.width / Z, y = r * CH + dy;
     if (r === 0 && q < 1) { const sw = Math.max(0, Math.round((w * q) / CW) * CW); if (sw > 0) { ctx.drawImage(rc, 0, 0, sw * Z, rc.height, x, y, sw, CH);} continue; }
     ctx.drawImage(rc, x, y, w, rc.height / Z);
   }
