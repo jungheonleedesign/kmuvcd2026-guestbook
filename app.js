@@ -1433,7 +1433,8 @@ const COVER = { use: !/[?&]nocover\b/.test(location.search), weftA: 1,   /* 0.7 
 //  b = 크기: 실 글자 2배(1080p 16 → 32px), 올 간격·구역 폭은 같은 비율로
 //  c = 사건: 천 전체가 내려가는 대신 멈춰 있고, 한 사람의 실이 제 길을 따라 처음부터 끝까지 짜여 들어감(북 = 세로 막대), 끝나면 쉬고 다음 사람
 //  d = 대비: 가닥을 굵게(글자 0.09 → 0.15배), 연한 세로실은 더 흐리게
-const LAND = ((location.search.match(/[?&]land=([a-dgmpstw]+)/) || [])[1] || "");
+// 기본 랜딩 = g(GRID 그림, 작가 2026-12-16 "http://localhost:8770/index.html?land=g&demo=days" → "이걸로"). 예전 기본(부분 씨실 천)은 ?land=0
+const LAND = /[?&]land=/.test(location.search) ? ((location.search.match(/[?&]land=([a-dgmpstw]+)/) || [])[1] || "") : "g";
 const LV = { a: LAND.includes("a"), b: LAND.includes("b"), c: LAND.includes("c"), d: LAND.includes("d"), m: LAND.includes("m") || LAND.includes("w"), w: LAND.includes("w"), p: LAND.includes("p") || LAND.includes("t") || LAND.includes("s"), t: LAND.includes("t"), s: LAND.includes("s"), g: LAND.includes("g") };
 //  m = 산(작가 2026-12-15 "처음엔 빈화면이다가, 실이 아래에서 차오르면서 패턴을 이루게 해보자. 한층한층 쌓는 방식 말고, 산모양으로"):
 //      랜딩이 뜰 때마다 빈 세로실에서 시작. 한 사람 = 산 하나 = 실 한 가닥이 아래 올부터 좌우로 오가며 위로 올라가고, 오갈 때마다 양 끝이 안으로 들어와 산 모양
