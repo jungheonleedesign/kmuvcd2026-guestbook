@@ -1821,7 +1821,14 @@ function buildCover() {
   if (selvImg.complete && selvImg.naturalWidth && warpLight.complete && warpLight.naturalWidth) {
     warps = document.createElement("canvas"); warps.width = cv.width; warps.height = cv.height;
     const wc = warps.getContext("2d"), ww = Math.max(1, Math.round(WT * d)), seg = WT * d * 132.428 / 24.02;
-    const line = (img, x, a) => { wc.globalAlpha = a; for (let y = 0; y < warps.height; y += seg) wc.drawImage(img, Math.round(x * d - ww / 2), y, ww, seg); };
+    // 실 한 가닥(화면 높이)을 SVG에서 한 번만 그려 두고 자리마다 그 그림을 찍음 — 전에는 가닥마다 SVG 조각을 수천 번 그려서
+    // [ 처음으로 ] 때 GPU가 1초 넘게 멈췄음(작가 2026-12-15 "처음으로 버튼 클릭하면 바로 랜딩으로 이동안하고, 지연이 있어")
+    const colOf = new Map(), column = (img) => {
+      let c = colOf.get(img);
+      if (!c) { c = document.createElement("canvas"); c.width = ww; c.height = warps.height; const cc = c.getContext("2d"); for (let y = 0; y < c.height; y += seg) cc.drawImage(img, 0, y, ww, seg); colOf.set(img, c); }
+      return c;
+    };
+    const line = (img, x, a) => { wc.globalAlpha = a; wc.drawImage(column(img), Math.round(x * d - ww / 2), 0); };
     const n = Math.max(1, Math.round((geo.sR - geo.sL) / (RX * COVER.warpGap)));
     // 아주 흐린 세로실을 화면 전체에(작가 2026-12-14 "랜딩의 세로선을 전부 추가하되, 거의 안보일정도로 흐리게"): 연한 실 사이를 sub칸으로 나누고 식서 바깥도 같은 간격으로 화면 끝까지
     const step = (geo.sR - geo.sL) / n, sub = Math.max(1, Math.round(step / (geo.g * COVER.fineGap))), fs = step / sub;
@@ -1848,10 +1855,13 @@ function buildCover() {
   const old = cover.flow;
   const offs = PLY_ROWS.map((cy) => (ASC + cy) * geo.g);
   const ext0 = offs[offs.length - 1] + geo.g * 0.1, cols = tapLayout(geo, ext0, 7919 + seq.length * 131);
+  cover.key = coverKey();
   cover.flow = { cv, d, vw, vh, geo, seq, warps, offs, cols, ext: ext0, t: Math.max(1, geo.g * COVER.ply), cache: new Map(), holeY: { t: top, m: top + n1 * P, b: top + (n1 + n2) * P }, y: old ? old.y : 0, T: old ? old.T : 0, dirty: true, t0: null, raf: old ? old.raf : 0 };
   drawCoverFrame();
   if (cover.on && !cover.flow.raf) cover.flow.raf = requestAnimationFrame(coverLoop);
 }
+// 랜딩 그림이 달라지는 조건(화면 크기·해상도·글 수·세로실 그림 준비). 같으면 [ 처음으로 ] 때 다시 그리지 않고 그대로 씀
+const coverKey = () => [innerWidth, innerHeight, DPR(), GF, entries.length, selvImg.complete && selvImg.naturalWidth, warpLight.complete && warpLight.naturalWidth].join("|");
 function openCover() {
   if (!cover.on || cover.tw) return;
   cover.tw = weaveClip(cover.el, VIEWOUT, true, () => {
@@ -1866,7 +1876,8 @@ function showCover(animate) {
   if (!COVER.use) return;
   clearTimeout(idleTimer);
   if (cover.tw) { cover.tw.kill(); cover.tw = null; }
-  buildCover();
+  if (!cover.flow || cover.key !== coverKey()) buildCover();
+  else cover.flow.dirty = true;
   cover.on = true;
   if (cover.flow && !cover.flow.raf) { cover.flow.t0 = null; cover.flow.raf = requestAnimationFrame(coverLoop); }   // 흐름 다시
   cover.el.classList.add("on");
