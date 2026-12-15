@@ -135,7 +135,7 @@ const looks = [];
 // 12-13 첫 판에 남은 옛 색 값은 새 색으로 바꿔 읽음(작가 2026-12-13 "0e6c7b, 4369b2, 263a80 이렇게 실색을 정하자")
 const OLDC = { "#096c7b": "#0e6c7b", "#4269b2": "#4369b2" };
 // 정한 세 색이 아닌 c(12-08 방문객이 슬라이더로 고르던 판에 남은 연한 색 등)는 무시하고 시드로 정함
-// (작가 2026-12-13 "한 후기만 색이 너무 연해")
+// (작가 2026-12-13 "한 후기만 색이 너무 연해" — 12.08 22:56 글)
 const cOk = (c) => { c = c && (OLDC[c.toLowerCase()] || c.toLowerCase()); return THREADS.includes(c) ? c : null; };
 const colorOf = (i) => cOk(entries[i].c) || THREADS[Math.floor(seededRandom(((entries[i].s || entries[i].at) % 4294967296) ^ 0x51ed27)() * THREADS.length)];
 // 새 글의 색: 바로 앞 글과 다른 색 중 하나
@@ -968,6 +968,9 @@ const SYM = { Space: "  ", Backquote: "`~", Digit1: "1!", Digit2: "2@", Digit3: 
   Minus: "-_", Equal: "=+", BracketLeft: "[{", BracketRight: "]}", Backslash: "\\|", Semicolon: ";:", Quote: "'\"", Comma: ",<", Period: ".>", Slash: "/?",
   NumpadDecimal: "..", NumpadAdd: "++", NumpadSubtract: "--", NumpadMultiply: "**", NumpadDivide: "//" };
 for (let d = 0; d < 10; d++) SYM["Numpad" + d] = `${d}${d}`;
+// 한글 말고는 숫자·쉼표·마침표(+ 띄어쓰기)만, 닉네임·글 모두(작가 2026-12-14 "두 웹 모두에서 한글, 쉼표, 마침표, 숫자만 작성되게").
+// 영수증 웹 v2와 같은 규칙(print.js ALLOWED = 한글·0-9·띄어쓰기·쉼표·마침표)
+const OK_SYM = /^[0-9 ,.]$/;
 const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ", JONG = " ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ";
 const VV = { "ㅗㅏ": "ㅘ", "ㅗㅐ": "ㅙ", "ㅗㅣ": "ㅚ", "ㅜㅓ": "ㅝ", "ㅜㅔ": "ㅞ", "ㅜㅣ": "ㅟ", "ㅡㅣ": "ㅢ" };
 const TT = { "ㄱㅅ": "ㄳ", "ㄴㅈ": "ㄵ", "ㄴㅎ": "ㄶ", "ㄹㄱ": "ㄺ", "ㄹㅁ": "ㄻ", "ㄹㅂ": "ㄼ", "ㄹㅅ": "ㄽ", "ㄹㅌ": "ㄾ", "ㄹㅍ": "ㄿ", "ㄹㅎ": "ㅀ", "ㅂㅅ": "ㅄ" };
@@ -1059,7 +1062,8 @@ document.addEventListener("keydown", (e) => {
   if (e.altKey) return;                                 // Option 글자(ß 등)는 받지 않음
   const sh = e.shiftKey ? 1 : 0;
   if (ko) typeJamo(cur, ko[sh] || ko[0]);
-  else typeChar(cur, sym[sh]);
+  else if (OK_SYM.test(sym[sh])) typeChar(cur, sym[sh]);
+  else nudge();                                         // 그 밖의 기호(! ? ~ 등)는 안 나오고 커서만 움찔
 }, true);
 
 // 버튼은 누르는 순간 처리하고, 입력 칸 포커스는 잃지 않게
@@ -1125,7 +1129,7 @@ function clearFields() {
      읽을 때는 셋을 합침(같은 글은 하나로) → 어느 하나가 깨지거나 비어도 나머지에서 되살아남. 시작할 때 IndexedDB에만 남은 글이 있으면 localStorage로 되돌려 씀.
    - 전에는 저장된 값이 한 번 깨지면 읽기가 []가 되고, 다음 글을 저장할 때 기록 전체를 새 글 하나로 덮어썼음 → 깨진 값은 건드리지 않고(따로 보관) 나머지로 이어 씀.
    - 브라우저에 '영구 저장'을 요청(navigator.storage.persist, 브라우저가 공간이 모자랄 때 지우지 않게).
-   - 브라우저의 '인터넷 사용 기록 삭제(쿠키 및 사이트 데이터)'를 하면 셋 다 지워짐 → 브라우저 밖 파일 백업은 따로 정해야 함 */
+   - 브라우저의 '인터넷 사용 기록 삭제(쿠키 및 사이트 데이터)'를 하면 셋 다 지워짐 → 브라우저 밖은 GitHub 비공개 저장소(아래 ghSync) */
 const BAK = CFG.storeKey + "-bak";
 const entryId = (r) => `${r.at}|${r.s || ""}|${r.n || ""}|${r.t}`;
 function readKey(k) {                                    // 배열이면 배열, 없으면 [], 깨졌으면 null
@@ -1168,26 +1172,61 @@ function idbAll() {
     try { const q = IDB.db.transaction("entries").objectStore("entries").getAll(); q.onsuccess = () => res(q.result.map(({ id, ...r }) => r)); q.onerror = () => res([]); } catch { res([]); }
   });
 }
-// 1시간마다 파일로 내려받기(작가 2026-12-14 "1시간마다 내려받기까지 설정하자"): 브라우저 밖(다운로드 폴더)에 기록 전체를 JSON으로.
-// 마지막으로 내려받은 뒤 1시간이 지났고 그 사이 새 글이 있을 때만(밤새 그대로면 파일이 쌓이지 않음. Chrome은 누르지 않은 다운로드가
-// 이어지면 '여러 파일 다운로드' 확인 창을 띄우는데, 새 글 = 누군가 조작한 뒤라 그 창이 뜰 일이 적음). 1분마다 확인. 미리보기(?demo)에선 안 함
-const BACKUP = { every: 60 * 60 * 1000, at: CFG.storeKey + "-backup-at", n: CFG.storeKey + "-backup-n" };
-function backupNow() {
-  const all = mergeEntries(load(), entries), d = new Date(), p2 = (v) => String(v).padStart(2, "0");
-  const name = `guestbook-backup-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
-  const url = URL.createObjectURL(new Blob([JSON.stringify(all, null, 1)], { type: "application/json" }));
-  const a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-  try { localStorage.setItem(BACKUP.at, String(Date.now())); localStorage.setItem(BACKUP.n, String(all.length)); } catch {}
-  return name;
+// GitHub에 저장(작가 2026-12-14 "백업 저장창이 직접 뜨면 안돼" → "그냥 내 깃헙으로 저장되게 할까" + 질문 답: 기록용 비공개 저장소 따로 · 글 하나 남길 때마다 · 1시간 내려받기 없앰):
+// 완료할 때마다 기록 전체를 비공개 저장소 GH.repo의 entries.json에 올림(한 줄에 글 하나). 저장 창 없음.
+// 쓰기 열쇠(토큰)는 코드에 넣지 않음: 전시 PC에서 Ctrl+Shift+G → 붙여넣기 한 번, 그 PC의 localStorage에만 남음(공개 링크에서는 열쇠가 없어 아무것도 안 함).
+// 인터넷이 끊기면 이 PC(세 곳)에 남아 있다가 1분마다·다시 연결될 때 올라감. GitHub에만 있고 이 PC에 없는 글은 PC로 되살림. 미리보기(?demo)에선 안 함
+const GH = { repo: "jungheonleedesign/kmuvcd2026-guestbook-data", path: "entries.json", tok: CFG.storeKey + "-gh-token", done: CFG.storeKey + "-gh-n", busy: false, again: false, err: "" };
+const ghTok = () => { try { return localStorage.getItem(GH.tok) || ""; } catch { return ""; } };
+const b64 = (str) => { const u = new TextEncoder().encode(str); let x = ""; for (let i = 0; i < u.length; i += 0x8000) x += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(x); };
+const unb64 = (b) => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+async function ghSync() {
+  if (DEMO !== null) return null;
+  const tok = ghTok();
+  if (!tok) return null;
+  if (GH.busy) { GH.again = true; return null; }
+  GH.busy = true;
+  try {
+    const url = `https://api.github.com/repos/${GH.repo}/contents/${GH.path}`;
+    const h = { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+    for (let tries = 0; tries < 4; tries++) {
+      const g = await fetch(url + "?t=" + Date.now(), { headers: h, cache: "no-store" });
+      let remote = [], sha;
+      if (g.ok) {
+        const j = await g.json(); sha = j.sha;
+        let txt = j.content ? unb64(j.content) : "";
+        if (!txt && j.size) { const r = await fetch(url + "?t=" + Date.now(), { headers: { ...h, Accept: "application/vnd.github.raw+json" }, cache: "no-store" }); if (r.ok) txt = await r.text(); }
+        try { const a = JSON.parse(txt || "[]"); if (Array.isArray(a)) remote = a; } catch {}
+      } else if (g.status !== 404) throw new Error("읽기 " + g.status);
+      const local = mergeEntries(load(), entries), all = mergeEntries(local, remote);
+      if (all.length > local.length) {                    // GitHub에만 있던 글 → 이 PC로 되살림
+        writeAll(all); idbPut(all);
+        if (!busy) { entries = all; looks.length = 0; renderAll(); if (cover.on) buildCover(); }
+      }
+      if (sha && remote.length === all.length) { try { localStorage.setItem(GH.done, String(all.length)); } catch {} GH.err = ""; return all.length; }
+      const text = "[\n" + all.map((r) => JSON.stringify(r)).join(",\n") + "\n]\n";
+      const p = await fetch(url, { method: "PUT", headers: h, body: JSON.stringify({ message: `방명록 ${all.length}개`, content: b64(text), ...(sha ? { sha } : {}) }) });
+      if (p.ok) { try { localStorage.setItem(GH.done, String(all.length)); } catch {} GH.err = ""; return all.length; }
+      if (p.status === 409 || p.status === 422) continue;   // 그사이 파일이 바뀜 → 다시 읽고 합쳐서
+      throw new Error("쓰기 " + p.status);
+    }
+    throw new Error("여러 번 어긋남");
+  } catch (e) { GH.err = String(e && e.message || e); console.warn("GitHub 저장 실패(1분 뒤 다시)", e); return false; }
+  finally { GH.busy = false; if (GH.again) { GH.again = false; setTimeout(ghSync, 500); } }
 }
-function backupCheck() {
-  if (DEMO !== null) return;
-  const last = +localStorage.getItem(BACKUP.at) || 0, lastN = +localStorage.getItem(BACKUP.n) || 0, n = load().length;
-  if (!last) { try { localStorage.setItem(BACKUP.at, String(Date.now())); } catch {} return; }   // 처음 켠 때부터 1시간 뒤가 첫 내려받기
-  if (Date.now() - last >= BACKUP.every && n > lastN) backupNow();
-}
-setInterval(backupCheck, 60 * 1000);
+function ghPending() { return ghTok() && (GH.err || load().length !== (+localStorage.getItem(GH.done) || 0)); }
+setInterval(() => { if (ghPending()) ghSync(); }, 60 * 1000);
+addEventListener("online", () => { if (ghTok()) ghSync(); });
+// 열쇠 넣기: Ctrl+Shift+G(관리용, 화면에 안내 없음). 비운 채 확인 = 그대로, "-" = 지움
+addEventListener("keydown", async (e) => {
+  if (!(e.ctrlKey && e.shiftKey && e.code === "KeyG")) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const v = prompt(`GitHub 열쇠(토큰)를 붙여 넣으세요 — 저장소 ${GH.repo}\n지금: ${ghTok() ? "넣어 둠" : "없음"} · 비우면 그대로, - 를 넣으면 지움`, "");
+  if (v == null || !v.trim()) return;
+  try { if (v.trim() === "-") { localStorage.removeItem(GH.tok); alert("열쇠를 지웠습니다. GitHub에 올리지 않습니다."); return; } localStorage.setItem(GH.tok, v.trim()); } catch {}
+  const n = await ghSync();
+  alert(n === false ? `GitHub 저장 실패: ${GH.err}\n열쇠·저장소 이름·인터넷을 확인하세요(이 PC에는 그대로 저장됨).` : `GitHub 연결됨: 기록 ${n}개가 ${GH.repo}에 있습니다.`);
+}, { capture: true });
 // 시작 때: 영구 저장 요청, IndexedDB와 localStorage를 맞춤(서로 없는 글을 채움). 되살린 글이 있으면 true
 async function guardStore() {
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {}
@@ -1225,6 +1264,7 @@ function save(rec) {
   const all = mergeEntries(load(), entries, [rec]);     // 저장소에서 읽은 것 + 지금 화면에 있는 것 + 새 글(어느 쪽이 비어도 줄지 않음)
   writeAll(all);
   idbPut([rec]);
+  setTimeout(ghSync, 0);                                 // GitHub에도(열쇠가 있을 때만)
   return all;
 }
 function linesOf(el, lh) { return Math.max(1, Math.round(el.getBoundingClientRect().height / lh)); }
@@ -1367,7 +1407,7 @@ function stopErase() { clearTimeout(eraseTimer); erasing = false; }
    2026-12-14 "지금 grid에 있는 그래픽을 방명록 표지에 놓는것도 좋을거같아. 그리고, 원래 grid를 복구하고") ----------
    지금 모양(2026-12-14): ROW 실 그림만 — 한 사람 = 한 올, 줄마다 방향을 바꾸고 식서에서 반원으로 꺾여 이어짐, 세로실은 양옆 식서 두 가닥,
    글이 끝없이 되풀이되며 아래로 천천히 흐름(rAF, 올 그림은 캔버스 조각으로 한 번 그려 두고 옮겨 붙임). 가운데 로고 + [ 방명록 남기기 ] */
-const COVER = { use: !/[?&]nocover\b/.test(location.search), weftA: 1,   /* 0.7 → 1(작가 2026-12-14 "랜딩 배경의 실 더 진하게") */ em: 0.015, pitch: 4.5, ply: 0.09,   /* em 0.028 → 0.015 · pitch 2.4 → 4.5(작가 2026-12-14 A안 "적용을 해봐"): 실 글자 1080p 30 → 16px, 올 간격은 72px 그대로 → 꺾임 반지름이 실 굵기보다 넉넉해 ROW처럼 매끈히 돎. 아래 글자 배 값들도 같은 px가 되게 맞춤 */ move: "down",   /* pitch 3.4 → 2.4(작가 2026-12-14 "실의 행간을 줄일거야") · move: 짜임 배치는 늘 아래로 */ layout: "tap", colW: 37, minW: 11, breakP: 0.5, stepP: 0.5, stepRun: 3.7, fillP: 0.8, fillGap: 0.56, bitMin: 3, bitMax: 14, hole: 1,   /* hole = 로고·버튼 둘레로 가로실을 가릴 폭(글자 배, 1080p 16px) */   /* bitMin~bitMax = 빈자리를 메우는 끊긴 실 토막 길이(글자 배, 1080p 48~224px) */   /* fillP = 반원이 옆 구역 빈자리로 늘어날 확률 · fillGap = 늘어난 반원과 다른 실 사이(글자 배) · breakP = 사람이 바뀌는 자리에서 실이 끊길 확률 · stepP = 반원 대신 계단으로 내려갈 확률 · stepRun = 계단 사이 최소 곧은 길이(글자 배) */   /* 짜임 배치(작가 2026-12-14 "패턴제작처럼 사선으로"): layout "tap" = 구역마다 부분 씨실, "row" = 식서~식서 한 올 · colW = 구역 폭 기준(글자 배) · minW = 구역 최소 폭(글자 배) */ steps: 8, rest: 0.8,   /* 쉼 2.5 → 1.5(작가 2026-12-14 "쉬는시간을 1.5초정도로") → 0.8초("0.8초정도로 더 줄여보자"), 한 주기 약 1.3초 · 1080p 평균 약 56px/초 */   /* 한 번 쉬는 사이에 꼭 올 하나(pitch)만큼 내려감: pitch/8씩 8번(1080p 9px) + 쉼 → 쉴 때 올이 늘 같은 높이라 로고 칸 가장자리에 걸치지 않음, 평균 약 24px/초 그대로(작가 2026-12-14 "실이 이동하는 단위와 크기가 안맞아서" · "내려가는 속도도 조절하고") */   /* 느리게(작가 2026-12-14 "실 이동이 너무 빨라. 속도만 늦추자"): 한 번 7.5px·쉼 1초 → 평균 약 24px/초(전 약 81) */ warpGap: 3.5, warpA: 0.6, fineGap: 0.93, fineA: 0.12 };   /* fineGap = 아주 흐린 세로실 간격(글자 배, 1080p 약 15px) · fineA = 그 불투명도 */   // 랜딩 실: em = 글자 크기(화면 높이 배, 1080p 30px) · pitch = 올 간격(글자 배) · ply = 가닥 굵기(글자 배) · steps·rest·pull = 당기는 박자(BEAT.hold마다 글자 pull배씩 steps번 당기고 rest초 쉼)   // weftA 0.3 → 0.45(작가 2026-12-14 "랜딩 그래픽 진하기를 조금만 더 올리고") · warpGap = 연한 세로실 간격(RX 배) · warpA = 연한 세로실 불투명도   // weftA = 실 불투명도(작가 2026-12-14 "배경의 실을 좀 투명도를 높이자") · rowSec = 한 올 간격만큼 흘러가는 시간(초)
+const COVER = { use: !/[?&]nocover\b/.test(location.search), weftA: 1,   /* 0.7 → 1(작가 2026-12-14 "랜딩 배경의 실 더 진하게") */ em: 0.015, pitch: 4.5, ply: 0.09,   /* em 0.028 → 0.015 · pitch 2.4 → 4.5(작가 2026-12-14 A안 "적용을 해봐"): 실 글자 1080p 30 → 16px, 올 간격은 72px 그대로 → 꺾임 반지름이 실 굵기보다 넉넉해 ROW처럼 매끈히 돎. 아래 글자 배 값들도 같은 px가 되게 맞춤 */ move: "down",   /* pitch 3.4 → 2.4(작가 2026-12-14 "실의 행간을 줄일거야") · move: 짜임 배치는 늘 아래로 */ layout: "tap", colW: 37, minW: 11, breakP: 0.5, stepP: 0.5, stepRun: 3.7, fillP: 0.8, fillGap: 0.56, bits: 0.5, bitMin: 3, bitMax: 14, hole: 1, glass: true, knock: 0.5,   /* glass = 로고·버튼 뒤 유리(작가 2026-12-15 "유리효과를 방명록에도 적용해보자", 영수증 웹과 같게) → 글자 외곽 비킴은 끔, false면 비킴으로 돌아감 */ feather: 0.35,   /* feather = 비킨 자리 가장자리가 흐려지는 폭(기본 글자 배, 1080p 약 5px, 0.7 → 0.35 작가 2026-12-14 "페더 범위를 줄여보자", 작가 2026-12-14 "윤곽을 딱떨어지게하지 말고, 페더값을 줘") */   /* knock = 로고·버튼 글자 외곽에서 띄우는 여백(기본 글자 배, 1080p 약 7px): 그 안에서만 가로실이 안 보임(작가 2026-12-14 영수증 웹 랜딩 "글자 외곽+ 여백 조금만" → "이거 방명록 웹에도 적용해보자") */   /* bits = 빈자리 토막을 남길 비율(0 = 없음, 1 = 빈틈 없이): 1 → 0(작가 2026-12-14 "짧은 선을 없애보자 그냥") → 0.5("아까 가득찬거랑 지금 버전의 중간") */   /* hole = 로고·버튼 둘레로 가로실을 가릴 폭(글자 배, 1080p 16px) */   /* bitMin~bitMax = 빈자리를 메우는 끊긴 실 토막 길이(글자 배, 1080p 48~224px) */   /* fillP = 반원이 옆 구역 빈자리로 늘어날 확률 · fillGap = 늘어난 반원과 다른 실 사이(글자 배) · breakP = 사람이 바뀌는 자리에서 실이 끊길 확률 · stepP = 반원 대신 계단으로 내려갈 확률 · stepRun = 계단 사이 최소 곧은 길이(글자 배) */   /* 짜임 배치(작가 2026-12-14 "패턴제작처럼 사선으로"): layout "tap" = 구역마다 부분 씨실, "row" = 식서~식서 한 올 · colW = 구역 폭 기준(글자 배) · minW = 구역 최소 폭(글자 배) */ steps: 8, rest: 0.8,   /* 쉼 2.5 → 1.5(작가 2026-12-14 "쉬는시간을 1.5초정도로") → 0.8초("0.8초정도로 더 줄여보자"), 한 주기 약 1.3초 · 1080p 평균 약 56px/초 */   /* 한 번 쉬는 사이에 꼭 올 하나(pitch)만큼 내려감: pitch/8씩 8번(1080p 9px) + 쉼 → 쉴 때 올이 늘 같은 높이라 로고 칸 가장자리에 걸치지 않음, 평균 약 24px/초 그대로(작가 2026-12-14 "실이 이동하는 단위와 크기가 안맞아서" · "내려가는 속도도 조절하고") */   /* 느리게(작가 2026-12-14 "실 이동이 너무 빨라. 속도만 늦추자"): 한 번 7.5px·쉼 1초 → 평균 약 24px/초(전 약 81) */ warpGap: 3.5, warpA: 0.6, fineGap: 0.93, fineA: 0.12 };   /* fineGap = 아주 흐린 세로실 간격(글자 배, 1080p 약 15px) · fineA = 그 불투명도 */   // 랜딩 실: em = 글자 크기(화면 높이 배, 1080p 30px) · pitch = 올 간격(글자 배) · ply = 가닥 굵기(글자 배) · steps·rest·pull = 당기는 박자(BEAT.hold마다 글자 pull배씩 steps번 당기고 rest초 쉼)   // weftA 0.3 → 0.45(작가 2026-12-14 "랜딩 그래픽 진하기를 조금만 더 올리고") · warpGap = 연한 세로실 간격(RX 배) · warpA = 연한 세로실 불투명도   // weftA = 실 불투명도(작가 2026-12-14 "배경의 실을 좀 투명도를 높이자") · rowSec = 한 올 간격만큼 흘러가는 시간(초)
 const cover = { el: $("cover"), cv: $("cvCloth"), on: COVER.use, tw: null };
 // 랜딩(작가 2026-12-14 "초반에 랜딩으로 아까 쌓인 실이 표현되게 하자"): 기본으로 켬. 주소 끝에 ?nocover를 붙이면 표지 없는 판
 if (!COVER.use) cover.el.classList.remove("on");
@@ -1605,6 +1645,7 @@ function drawCoverTap() {
   // 3) 남은 빈자리는 끊긴 실 토막으로 메움(작가 2026-12-14 "이렇게 되면, 아예 빈틈이 없어야해. 중간중간에 끊기는 선으로라도 틈을 매꿔"):
   //    다 놓은 뒤 올마다 실이 없는 구간(다른 실과 fillGap 띄움)을 찾아, 길이 COVER.bitMin~bitMax(글자 배)의 토막을 같은 틈을 두고 채움. 토막 색·무늬는 자리마다 정해진 사람
   const bits = [];
+  if (COVER.bits > 0) {
   for (let r = k0; r <= k1; r++) {
     const used = [];
     paths.forEach(({ byR }) => {
@@ -1628,10 +1669,11 @@ function drawCoverTap() {
         const k = r * 977 + i++, len = Math.min(b0 - a, g * (COVER.bitMin + (COVER.bitMax - COVER.bitMin) * tapRand(T.seed, 41, k)));
         const rest = b0 - a - len;
         const w = rest < g * COVER.bitMin + gap ? b0 - a : len;   // 남는 게 토막 하나보다 짧으면 이 토막을 끝까지
-        bits.push({ r, a, b: a + w, dir: even(r) ? 1 : -1, rb: ribbonOf(Math.floor(tapRand(T.seed, 42, k) * 1e6)), o: tapRand(T.seed, 43, k) * L });
+        if (tapRand(T.seed, 44, k) < COVER.bits) bits.push({ r, a, b: a + w, dir: even(r) ? 1 : -1, rb: ribbonOf(Math.floor(tapRand(T.seed, 42, k) * 1e6)), o: tapRand(T.seed, 43, k) * L });
         a += w + gap;
       }
     }
+  }
   }
   for (const { r, a, b, dir, rb, o } of bits) straight(rb, o, dir > 0 ? a : b, dir, b - a, y0 + r * pitch + V);
   // 4) 그리기
@@ -1649,23 +1691,57 @@ function drawCoverTap() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
 }
 // 한 장면: 세로실(제자리) + 길 위의 실. F.y = 끌려간 거리(px)
+// 글자 외곽 비킴: 로고 글자 모양 + 버튼 글자·위아래 괄호를 COVER.knock만큼 부풀린 모양(외곽선을 굵게 그어). 화면 한 장 크기로 한 번 그려 둠
+function coverKnock(F) {
+  if (F.knock !== undefined) return F.knock;
+  const m = cover.el && cover.el.querySelector(".cvMark"), lg = m && m.querySelector(".logo"), bt = m && m.querySelector("button"), dd = $("kmuLogo")?.querySelector("path")?.getAttribute("d");
+  if (!lg || !bt || !dd) return null;
+  const o = F.cv.getBoundingClientRect(), a = lg.getBoundingClientRect(), b = bt.getBoundingClientRect();
+  if (!a.width || !b.width) return null;                                  // 아직 안 보임 → 다음 장면에 다시 잼
+  const fe = FS * COVER.feather, p = FS * COVER.knock + fe / 2, d = F.d, c = document.createElement("canvas");   // 페더 폭의 반만큼 더 부풀려 글자 둘레 COVER.knock 안은 다 비게
+  c.width = F.cv.width; c.height = F.cv.height;
+  const g = c.getContext("2d");
+  g.fillStyle = g.strokeStyle = "#000"; g.lineJoin = g.lineCap = "round";
+  const sx = a.width / 182.93303, sy = a.height / 25.69017, path = new Path2D(dd);   // 로고: symbol 경로(viewBox 182.93 × 25.69)
+  g.setTransform(d * sx, 0, 0, d * sy, d * (a.left - o.left), d * (a.top - o.top));
+  g.fill(path); g.lineWidth = (2 * p) / sx; g.stroke(path);
+  g.setTransform(d, 0, 0, d, -d * o.left, -d * o.top);
+  const sp = bt.querySelector("span"), tn = sp && [...sp.childNodes].find((n) => n.nodeType === 3), cs = getComputedStyle(bt), fs = parseFloat(cs.fontSize);
+  g.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`; g.textBaseline = "alphabetic"; g.lineWidth = 2 * p;
+  if (tn) for (let i = 0; i < tn.length; i++) {                           // 버튼 글자: 글자마다 화면 자리에
+    const ch = tn.data[i];
+    if (!ch.trim()) continue;
+    const r = document.createRange(); r.setStart(tn, i); r.setEnd(tn, i + 1);
+    const q = r.getBoundingClientRect(), mm = g.measureText(ch);
+    const y = q.top + (q.height - (mm.fontBoundingBoxAscent + mm.fontBoundingBoxDescent)) / 2 + mm.fontBoundingBoxAscent;
+    g.fillText(ch, q.left, y); g.strokeText(ch, q.left, y);
+  }
+  const bw = parseFloat(getComputedStyle(bt).getPropertyValue("--bw")) || 1.3, leg = parseFloat(getComputedStyle(bt, "::before").height) || fs * 0.28, h = bw / 2;                                        // 위아래 괄호(style.css .menu button::before/::after: 꺾인 끝 .28em, 1.3px)
+  g.lineWidth = bw + 2 * p; g.beginPath();
+  g.moveTo(b.left + h, b.top + leg); g.lineTo(b.left + h, b.top + h); g.lineTo(b.right - h, b.top + h); g.lineTo(b.right - h, b.top + leg);
+  g.moveTo(b.left + h, b.bottom - leg); g.lineTo(b.left + h, b.bottom - h); g.lineTo(b.right - h, b.bottom - h); g.lineTo(b.right - h, b.bottom - leg);
+  g.stroke();
+  // 페더: 지우는 모양을 한 번만 흐리게 그려 둠(장면마다 다시 흐리지 않음)
+  const f = document.createElement("canvas"); f.width = c.width; f.height = c.height;
+  const fg = f.getContext("2d"); fg.filter = `blur(${(fe / 2) * d}px)`; fg.drawImage(c, 0, 0);
+  return (F.knock = f);
+}
 function drawCoverFrame() {
   const F = cover.flow, { cv, d, vw, vh, geo } = F, ctx = cv.getContext("2d");
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-  if (F.warps) ctx.drawImage(F.warps, 0, 0);
+  const tap = COVER.layout === "tap" && F.cols && F.seq.length;   // "row" = 식서~식서 한 올(앞 판)
+  if (F.warps && !tap) ctx.drawImage(F.warps, 0, 0);
   if (!F.seq.length) return;
-  if (COVER.layout === "tap" && F.cols) {   // "row" = 식서~식서 한 올(앞 판)
-    const H = coverHole(F);
-    ctx.save();
-    if (H) {   // 화면에 고정된 한 모양(로고 + 그 아래 버튼 폭으로 이어진 사이 + 버튼): 천이 내려가며 실이 가장자리에서 조금씩 드러남(작가 2026-12-14 "순간이동하듯이 나타나면 안돼" · "로고와 버튼 사이도 실 안들어오게")
-      const [A, B] = H;
-      ctx.setTransform(d, 0, 0, d, 0, 0); ctx.beginPath(); ctx.rect(0, 0, vw, vh);
-      const l2 = Math.max(A.l, B.l), r2 = Math.min(A.r, B.r), mid = Math.max(A.b, B.t);   // 로고 칸을 버튼 윗변까지 내려 둘 사이엔 실이 없음
-      ctx.moveTo(A.l, A.t); ctx.lineTo(A.r, A.t); ctx.lineTo(A.r, mid); ctx.lineTo(r2, mid); ctx.lineTo(r2, B.t);
-      ctx.lineTo(B.r, B.t); ctx.lineTo(B.r, B.b); ctx.lineTo(B.l, B.b); ctx.lineTo(B.l, B.t); ctx.lineTo(l2, B.t); ctx.lineTo(l2, mid); ctx.lineTo(A.l, mid); ctx.closePath();
-      ctx.clip("evenodd");
-    }
-    drawCoverTap(); ctx.restore(); return;
+  if (tap) {
+    // 가로실을 먼저 그리고 → 로고·버튼 글자 외곽(+여백) 모양대로 지우고 → 세로실을 그 뒤에 깔아요(세로실은 비킨 자리에서도 보임).
+    // 상자로 가리던 것(coverHole)은 쓰지 않음(작가 2026-12-14 "박스로 안하고, 글자 외곽+ 여백 조금만 줘서 실이 안보이게" → 방명록에도)
+    const K = COVER.glass ? null : coverKnock(F);   // 유리(style.css .cvGlass)를 쓰면 비킴 없음
+    ctx.save(); drawCoverTap(); ctx.restore();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+    if (K) { ctx.globalCompositeOperation = "destination-out"; ctx.drawImage(K, 0, 0); }
+    if (F.warps) { ctx.globalCompositeOperation = "destination-over"; ctx.drawImage(F.warps, 0, 0); }
+    ctx.globalCompositeOperation = "source-over";
+    return;
   }
   const { g, pitch, xL, xR, rm, Lrow, span, L, y0 } = geo, ext = F.ext, t = F.t;
   // COVER.move: "down" = 길과 실이 함께 아래로 내려감(작가 2026-12-14 "실을 이번에는 그냥 아래로 내려보자"), "pull" = 길은 제자리, 실만 길을 따라 끌려감
@@ -1761,13 +1837,14 @@ function buildCover() {
   // 큰 로고 + [ 방명록 남기기 ](작가 2026-12-14 "방명록 임을 드러낼 다른 방법 없나? 로고와 충돌해" → '버튼 문구로'). 로고 폭 = 상자 높이 × 7.12, 화면 폭 50% 안
   // 로고 칸·버튼 칸 = 올 간격(pitch)의 정수배, 칸 위아래 = 올 사이 가운데(작가 2026-12-14 "실이 이동하는 단위와 크기가 안맞아서 실이 중간에 끊기는 경우가 있어. 로고와 버튼 비율은 유지한채로 크기를 키워서 그 비율을 맞추자")
   // 로고 칸 n1올: 로고 높이 = n1·P − 둘레 2p(전 크기 이상으로 키움) · 버튼 글자 = 로고 × 0.3 그대로 · 버튼 칸 n2올 · 둘 사이 = 남는 만큼
-  const P = geo.pitch, pd = geo.g * COVER.hole, cl0 = Math.min(vh * 0.085, vw * 0.5 / 7.12), n1 = Math.max(1, Math.ceil((cl0 + 2 * pd) / P));
-  const cl = Math.round(Math.min(n1 * P - 2 * pd, vw * 0.6 / 7.12)), cvb = Math.max(FS, Math.round(cl * 0.3)), cp = Math.round(cl * 0.45);
+  const P = geo.pitch, pd = geo.g * COVER.hole, cl0 = Math.min(vh * 0.127, vw * 0.6 / 7.12), n1 = Math.max(1, Math.ceil((cl0 + 2 * pd) / P));
+  const cl = Math.round(cl0), cvb = Math.max(FS, Math.round(cl * 0.32))   /* (작가 2026-12-15 "이전거와 중간정도 두께와 크기": 8.5% → 14% → 중간 12.7%(1080 약 137px), 버튼 0.3 → 0.34 → 0.32, Bold → SemiBold, 괄호 × 0.06 → 0.05, 실 × 0.025 → 0.017) — 로고는 올 간격 정수배로 키우지 않고 그 값 그대로(글자 외곽 비킴이라 칸 맞춤이 필요 없음) */
+  const cp = Math.round(cl * 0.45);
   rs.setProperty("--cvl", cl + "px"); rs.setProperty("--cvp", cp + "px"); rs.setProperty("--cvb", cvb + "px");
   const btn = cover.el.querySelector(".cvGo button"), bh = (btn && btn.offsetHeight) || cvb * 1.8, n2 = Math.max(1, Math.ceil((bh + 2 * pd) / P));
   const y0g = geo.y0 + P / 2, top = y0g + Math.round((vh / 2 - (n1 + n2) * P / 2 - y0g) / P) * P;   // 쉴 때 올 사이 가운데 줄 중 화면 가운데에 가장 가까운 자리
-  const cg = (n1 * P - cl) / 2 + (n2 * P - bh) / 2;
-  rs.setProperty("--cvg", cg + "px"); rs.setProperty("--cvy", (top + (n1 * P - cl) / 2 + (cl + cg + bh) / 2) + "px");
+  const cg = Math.round(cl * 0.37);   // 로고와 버튼 사이 = 로고 × 0.37(1080 약 51px, 이전 55·직전 46의 중간, 영수증 웹과 같음)
+  rs.setProperty("--cvg", cg + "px"); rs.setProperty("--cvy", (top + (n1 + n2) * P / 2) + "px");   // 라벨 가운데 = 올 사이 칸 묶음 가운데
   const old = cover.flow;
   const offs = PLY_ROWS.map((cy) => (ASC + cy) * geo.g);
   const ext0 = offs[offs.length - 1] + geo.g * 0.1, cols = tapLayout(geo, ext0, 7919 + seq.length * 131);
@@ -1825,107 +1902,247 @@ function fillTiming(n, k, j) {
 // 틀(위아래 괄호) 안을 채움(작가 2026-12-14 "호버시에 … 실이 차게 할거야. 양옆이나 위아래 여백 없이" → 위아래 괄호 '틀 안을 씨실로 채움'):
 // 가로 = 버튼 폭 전체(괄호 끝에서 끝), 세로 = 위 괄호 선 바로 아래 ~ 아래 괄호 선 바로 위. 꺾인 끝은 채움 아래로 덮임
 // ---------- 버튼 실 (작가 2026-12-14 "버튼 내부 글자와 대괄호까지를 로고에서처럼 실로 전부 연결 … 획의 끝과 끝을 연결") ----------
-// 로고 '거듭²나( ╱ )'처럼: 아래 괄호 왼쪽 끝 → 첫 획의 처음, 그 획의 끝 → 다음 획의 처음 … 마지막 획의 끝 → 위 괄호 오른쪽 끝.
-// 획 = 글자를 크게 그려 뼈대(가는 선)로 줄인 뒤 이어진 덩어리 하나. 덩어리의 끝점 중 왼쪽 위(x+y 최소)가 처음, 오른쪽 아래(최대)가 끝.
-// 닫힌 획(ㅇ·ㅁ·O·D)은 고리의 왼쪽 위 점 → 오른쪽 아래 점. 실은 획 사이에만 걸림(획 위로는 획이 실을 대신함)
-const BTHR = { k: 160 };                          // 뼈대를 잴 글자 크기(px)
+// 로고 '거듭²나( ╱ )'처럼: 아래 괄호 왼쪽 끝 → 첫 자모의 처음, 그 자모의 끝 → 다음 자모의 처음 … 마지막 자모의 끝 → 위 괄호 오른쪽 끝.
+const BTHR = { k: 160 };                          // 글자를 재는 크기(px)
 const strokeMemo = new Map();
-function strokesOf(ch, font) {                    // → { asc, list: [{ s:[x,y], e:[x,y] }] }, 단위 em, 원점 = 글자 왼쪽·기준선
-  const key = font + "|" + ch;
+document.fonts.addEventListener("loadingdone", () => strokeMemo.clear());   // 글꼴이 새로 불러와지면 다시 잼
+// 잇는 실(작가 2026-12-15 "글씨 쓰는 순서대로, 이전획의 마지막과 이후획의 처음을 이으라니까" → "한 자음 모음 내에서는 잇는 선은 표기하지 않아. 최소 단위는 자음모음 한개야"
+// → "처음과 끝은 위아래 대괄호야. 잇는 선이 글자 외곽 밖으로 삐져나오지 않게 해"):
+// 글자를 자모(첫소리·가운뎃소리·받침)로 나누고, 자모마다 손글씨 필순 표(C·V)로 첫 획의 처음·마지막 획의 끝을 그 글자 잉크에서 찾음(로마자는 글자 하나가 한 단위).
+// → strokesOf(ch).list = 쓰는 순서대로 자모마다 [{ s:[x,y], e:[x,y] }] (단위 em, 원점 = 글자 왼쪽·기준선). 실은 앞 자모의 e → 다음 자모의 s, 자모 안에는 실 없음.
+const PEN = (() => {
+  const E = (P, f) => P.reduce((m, p) => f(p) < f(m) ? p : m);
+  const top = (P) => E(P, p => p[1] * 1e4 + p[0]), topR = (P) => E(P, p => p[1] * 1e4 - p[0]);
+  const bot = (P) => E(P, p => -p[1] * 1e4 + p[0]), botR = (P) => E(P, p => -p[1] * 1e4 - p[0]);
+  const lft = (P) => E(P, p => p[0] * 1e4 + p[1]), lftB = (P) => E(P, p => p[0] * 1e4 - p[1]);
+  const rgt = (P) => E(P, p => -p[0] * 1e4 + p[1]), rgtB = (P) => E(P, p => -p[0] * 1e4 - p[1]);
+  const TL = (P) => E(P, p => p[0] + p[1]), TR = (P) => E(P, p => p[1] - p[0]), BL = (P) => E(P, p => p[0] - p[1]), BR = (P) => E(P, p => -p[0] - p[1]);
+  const box = (P) => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; P.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }); return { x0, x1, y0, y1, w: x1 - x0 + 1, h: y1 - y0 + 1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }; };
+  const band = (P, f0, f1, ax = 1) => { const b = box(P), lo = ax ? b.y0 + b.h * f0 : b.x0 + b.w * f0, hi = ax ? b.y0 + b.h * f1 : b.x0 + b.w * f1; const Q = P.filter(p => p[ax] >= lo && p[ax] <= hi); return Q.length ? Q : P; };
+  // 가로줄(가로획)이 지나는 높이: 띠 안에서 가로로 가장 넓게 찬 줄
+  const barY = (P, f0, f1) => { const b = box(P), cnt = new Map(); P.forEach(([x, y]) => { if (y >= b.y0 + b.h * f0 && y <= b.y0 + b.h * f1) cnt.set(y, (cnt.get(y) || 0) + 1); }); let by = b.cy, bc = -1; cnt.forEach((c, y) => { if (c > bc) { bc = c; by = y; } }); return by; };
+  const row = (P, y, t = 2) => { const Q = P.filter(p => Math.abs(p[1] - y) <= t); return Q.length ? Q : P; };
+  const col = (P, x, t = 2) => { const Q = P.filter(p => Math.abs(p[0] - x) <= t); return Q.length ? Q : P; };
+  // 세로 기둥이 지나는 x: 띠 안에서 세로로 가장 길게 찬 열
+  const stemX = (P, f0 = 0, f1 = 1) => { const b = box(P), cnt = new Map(); P.forEach(([x]) => { if (x >= b.x0 + b.w * f0 && x <= b.x0 + b.w * f1) cnt.set(x, (cnt.get(x) || 0) + 1); }); let bx = b.cx, bc = -1; cnt.forEach((c, x) => { if (c > bc || (c === bc && x > bx)) { bc = c; bx = x; } }); return bx; };
+  const halves = (P) => { const b = box(P), cols = new Map(); P.forEach(([x]) => cols.set(x, 1)); let gx = b.cx, gl = 0, run = 0, st = 0; for (let x = b.x0; x <= b.x1; x++) { if (!cols.has(x)) { if (!run) st = x; run++; if (run > gl) { gl = run; gx = st + run / 2; } } else run = 0; } return [P.filter(p => p[0] < gx), P.filter(p => p[0] >= gx)]; };
+  const comps = (P) => { const S = new Map(P.map(p => [p[0] + "," + p[1], p])), seen = new Set(), out = []; P.forEach(p => { const k0 = p[0] + "," + p[1]; if (seen.has(k0)) return; const q = [p], cp = []; seen.add(k0); while (q.length) { const o = q.pop(), [x, y] = o; cp.push(o); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const kk = (x + dx) + "," + (y + dy); if (S.has(kk) && !seen.has(kk)) { seen.add(kk); q.push(S.get(kk)); } } } if (cp.length > 6) out.push(cp); }); return out.sort((a, b) => box(a).y0 - box(b).y0); };
+  // 획 끝 p에서 그 둘레(반지름 r) 잉크의 가운데로 옮김 = 획 안쪽
+  // 실 끝 = 획 끝 둘레(글자 0.1배 안)에서 획 한가운데(윤곽에서 가장 먼 점)로, 같으면 획 끝에 가까운 쪽 → 실 끝이 획 안에 숨음
+  const inkSet = new WeakMap(), setOf = (Q) => { let s = inkSet.get(Q); if (!s) { s = new Set(Q.map(([x, y]) => x * 4096 + y)); inkSet.set(Q, s); } return s; };
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [.7071, .7071], [-.7071, .7071], [.7071, -.7071], [-.7071, -.7071]];
+  const inw = (p, Q) => {
+    const S = setOf(Q), r = BTHR.k * .1, has = (x, y) => S.has(Math.round(x) * 4096 + Math.round(y));
+    const depth = (q) => { for (let t = 1; t < 24; t++) for (const [dx, dy] of DIRS) if (!has(q[0] + dx * t, q[1] + dy * t)) return t; return 24; };
+    let best = p, bs = -1e9;
+    for (const q of Q) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d > r) continue; const s = depth(q) - d * .15; if (s > bs) { bs = s; best = q; } }
+    return best;
+  };
+  const ring = (P) => { const b = box(P); const t = E(P, p => p[1] * 1e4 + Math.abs(p[0] - b.cx)); return [[t, t]]; };
+
+  // 닿소리(첫소리·받침): 손글씨 필순
+  const C = {
+    "ㄱ": (P) => [[lft(band(P, 0, .25)), botR(P)]],   // 윗가로 왼쪽 끝 → 아래로 내린 끝
+    "ㄴ": (P) => [[top(P), rgtB(P)]],
+    "ㄷ": (P) => { const tb = band(P, 0, .3); return [[TL(P), rgt(tb)], [TL(P), rgtB(P)]]; },
+    "ㄹ": (P) => { const y = barY(P, .3, .7), m = row(P, y); return [[TL(P), [rgt(m)[0], y]], [[lft(m)[0], y], [rgt(m)[0], y]], [[lft(m)[0], y], rgtB(P)]]; },
+    "ㅁ": (P) => [[TL(P), BL(P)], [TL(P), BR(P)], [BL(P), BR(P)]],
+    "ㅂ": (P) => { const [a, b] = halves(band(P, 0, .35)), y = barY(P, .3, .75), m = row(P, y); return [[top(a), BL(P)], [topR(b), BR(P)], [[lft(m)[0], y], [rgt(m)[0], y]], [BL(P), BR(P)]]; },
+    "ㅅ": (P) => { const b = box(P), m = row(P, Math.round(b.y0 + b.h * .45)); return [[top(P), BL(P)], [[(lft(m)[0] + rgt(m)[0]) / 2, m[0][1]], BR(P)]]; },
+    "ㅇ": ring,
+    "ㅈ": (P) => { const tb = band(P, 0, .25), b = box(P), m = row(P, Math.round(b.y0 + b.h * .6)); return [[lft(tb), rgt(tb)], [[box(tb).cx, box(tb).y1], BL(P)], [[(lft(m)[0] + rgt(m)[0]) / 2, m[0][1]], BR(P)]]; },
+    "ㅊ": (P) => { const cs = comps(P), d = cs[0], rest = P.filter(p => !d.includes(p)); return [[lft(d), rgt(d)], ...C["ㅈ"](rest.length ? rest : P)]; },
+    "ㅋ": (P) => { const y = barY(P, .35, .7), m = row(P, y); return [[lft(P), botR(P)], [[lft(m)[0], y], [rgt(m)[0], y]]]; },
+    "ㅌ": (P) => { const tb = band(P, 0, .3), y = barY(P, .3, .7), m = row(P, y); return [[lft(tb), rgt(tb)], [[lft(m)[0], y], [rgt(m)[0], y]], [TL(P), rgtB(P)]]; },
+    "ㅍ": (P) => { const tb = band(P, 0, .3), bb = band(P, .7, 1), [a, b] = halves(band(P, .3, .7)); return [[lft(tb), rgt(tb)], [top(a), bot(a)], [top(b), bot(b)], [lft(bb), rgt(bb)]]; },
+    "ㅎ": (P) => { const cs = comps(P), t = cs[0], bt = box(t), o = cs[cs.length - 1], bo = box(o); return [bt.w >= bt.h ? [lft(t), rgt(t)] : [top(t), bot(t)], [E(o, p => p[1] * 1e4 + Math.abs(p[0] - bo.cx)), E(o, p => p[1] * 1e4 + Math.abs(p[0] - bo.cx))]]; },   // 꼭지 → … → 고리(위에서 시작해 위에서 끝남)
+  };
+  const dbl = (f) => (P) => { const [a, b] = halves(P); return [...f(a), ...f(b)]; };
+  C["ㄲ"] = dbl(C["ㄱ"]); C["ㄸ"] = dbl(C["ㄷ"]); C["ㅃ"] = dbl(C["ㅂ"]); C["ㅆ"] = dbl(C["ㅅ"]); C["ㅉ"] = dbl(C["ㅈ"]);
+
+  // 홀소리
+  const V = {
+    "ㅣ": (P) => [[top(P), bot(P)]],
+    "ㅏ": (P) => { const x = stemX(P), r = rgt(P); return [[top(P), bot(P)], [[x, r[1]], r]]; },
+    "ㅑ": (P) => { const x = stemX(P), b = box(P), r1 = rgt(P.filter(p => p[1] < b.cy)), r2 = rgt(P.filter(p => p[1] >= b.cy)); return [[top(P), bot(P)], [[x, r1[1]], r1], [[x, r2[1]], r2]]; },
+    "ㅓ": (P) => { const x = stemX(P), l = lft(P); return [[l, [x, l[1]]], [top(P), bot(P)]]; },
+    "ㅕ": (P) => { const x = stemX(P), b = box(P), l1 = lft(P.filter(p => p[1] < b.cy)), l2 = lft(P.filter(p => p[1] >= b.cy)); return [[l1, [x, l1[1]]], [l2, [x, l2[1]]], [top(P), bot(P)]]; },
+    // 짧은 세로획이 위 닿소리에 붙어 떨어져 나갔으면(로·료·완) 가로획 위 그 자리(ㅗ = 가운데, ㅛ = 1/3·2/3)에서 시작
+    "ㅗ": (P) => { const b = box(P), y = barY(P, .5, 1), t = b.h > BTHR.k * .16 ? top(P) : [b.cx, b.y0]; return [[t, [t[0], y]], [lft(P), rgt(P)]]; },
+    "ㅛ": (P) => { const b = box(P), y = barY(P, .5, 1), [a, c] = halves(band(P, 0, .5)), s1 = b.h > BTHR.k * .16 ? top(a) : [b.x0 + b.w / 3, b.y0], s2 = b.h > BTHR.k * .16 ? top(c) : [b.x0 + b.w * 2 / 3, b.y0]; return [[s1, [s1[0], y]], [s2, [s2[0], y]], [lft(P), rgt(P)]]; },
+    "ㅜ": (P) => { const y = barY(P, 0, .5), b = bot(P); return [[lft(P), rgt(P)], [[b[0], y], b]]; },
+    "ㅠ": (P) => { const y = barY(P, 0, .5), [a, b] = halves(band(P, .5, 1)); return [[lft(P), rgt(P)], [[bot(a)[0], y], bot(a)], [[bot(b)[0], y], bot(b)]]; },
+    "ㅡ": (P) => [[lft(P), rgt(P)]],
+    "ㅐ": (P) => { const [a, b] = halves(P); return [...V["ㅏ"](a), ...V["ㅣ"](b)]; },
+    "ㅔ": (P) => { const [a, b] = halves(P); return [...V["ㅓ"](a), ...V["ㅣ"](b)]; },
+    "ㅒ": (P) => { const [a, b] = halves(P); return [...V["ㅑ"](a), ...V["ㅣ"](b)]; },
+    "ㅖ": (P) => { const [a, b] = halves(P); return [...V["ㅕ"](a), ...V["ㅣ"](b)]; },
+  };
+  const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";
+  const JONG = ["", "ㄱ", "ㄲ", "ㄱㅅ", "ㄴ", "ㄴㅈ", "ㄴㅎ", "ㄷ", "ㄹ", "ㄹㄱ", "ㄹㅁ", "ㄹㅂ", "ㄹㅅ", "ㄹㅌ", "ㄹㅍ", "ㄹㅎ", "ㅁ", "ㅂ", "ㅂㅅ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
+  const MIX = { "ㅘ": ["ㅗ", "ㅏ"], "ㅙ": ["ㅗ", "ㅐ"], "ㅚ": ["ㅗ", "ㅣ"], "ㅝ": ["ㅜ", "ㅓ"], "ㅞ": ["ㅜ", "ㅔ"], "ㅟ": ["ㅜ", "ㅣ"], "ㅢ": ["ㅡ", "ㅣ"] };
+
+  // 나눌 자리: 띠(f0~f1) 안에서 잉크가 가장 적은 줄(같으면 ax=1: 아래쪽 / ax=0: 오른쪽)
+  const cut = (P, ax, f0, f1) => { const b = box(P), lo = ax ? b.y0 + b.h * f0 : b.x0 + b.w * f0, hi = ax ? b.y0 + b.h * f1 : b.x0 + b.w * f1, cnt = new Map(); P.forEach(p => cnt.set(p[ax], (cnt.get(p[ax]) || 0) + 1)); let bv = lo, bc = 1e9; for (let v = Math.round(lo); v <= hi; v++) { const c = cnt.get(v) || 0; if (c <= bc) { bc = c; bv = v; } } return bv; };
+  // 받침이 있으면 맨 아래 비어 있는 줄 아래
+  const lowGap = (P) => { const b = box(P), rows = new Set(P.map(p => p[1])); for (let y = b.y1 - Math.round(b.h * .12); y > b.y0 + b.h * .35; y--) if (!rows.has(y)) return y; return cut(P, 1, .4, .85); };
+  // 가운뎃소리 기둥 왼쪽에 비어 있는 열(오른쪽부터)
+  const rightGap = (P) => { const b = box(P), cols = new Set(P.map(p => p[0])); for (let x = b.x1 - Math.round(b.w * .1); x > b.x0 + b.w * .3; x--) if (!cols.has(x)) return x; return cut(P, 0, .35, .85); };
+  const topGap = (P) => { const b = box(P), rows = new Set(P.map(p => p[1])); for (let y = b.y1 - Math.round(b.h * .1); y > b.y0 + b.h * .25; y--) if (!rows.has(y)) return y; return cut(P, 1, .3, .85); };
+
+  const LATIN = {
+    "I": (P) => { const tb = band(P, 0, .15), bb = band(P, .85, 1), x = stemX(P); return [[lft(tb), rgt(tb)], [[x, box(P).y0], [x, box(P).y1]], [lft(bb), rgt(bb)]]; },
+    "D": (P) => [[TL(P), BL(P)], [TL(P), BL(P)]],
+    "O": ring,
+    "G": (P) => { const b = box(P), up = P.filter(p => p[1] < b.cy && p[0] > b.cx), mid = P.filter(p => p[0] > b.cx && Math.abs(p[1] - (b.cy + b.h * .08)) < b.h * .08); return [[rgt(up.length ? up : P), lft(mid.length ? mid : P)]]; },
+    "R": (P) => { const y = barY(P, .4, .65), m = row(P, y), x0 = box(P).x0; return [[TL(P), BL(P)], [TL(P), [x0, y]], [[(lft(m)[0] + rgt(m)[0]) / 2, y], BR(P)]]; },
+    "W": (P) => [[TL(P), TR(P)]],
+  };
+
+  // P: 글자 잉크 화소 [x,y] 목록 → 쓰는 순서대로의 획 [[s,e], …] (화소 좌표)
+  return function pen(ch, P) {
+    if (!P.length) return [];
+    const code = ch.charCodeAt(0) - 0xAC00;
+    if (code < 0 || code > 11171) { const f = LATIN[ch.toUpperCase()], L = f ? f(P) : [[TL(P), BR(P)]]; return [[inw(L[0][0], P), inw(L[L.length - 1][1], P)]]; }   // 로마자는 글자 하나가 한 단위
+    const cho = CHO[(code / 588) | 0], jung = JUNG[((code % 588) / 28) | 0], jong = JONG[code % 28];
+    // 자모 나누기: 떨어진 덩어리 단위로(받침 = 맨 아래 빈 줄 아래, 세로 홀소리 = 가장 오른쪽 덩어리, 가로 홀소리 = 가장 아래 덩어리)
+    let all = comps(P), fin = [];
+    // 받침 = 글자 바닥까지 내려오고 위쪽 절반 아래에서 시작하는 덩어리(기둥 옆에 나란히 있어도 됨, 완의 ㄴ)
+    if (jong) { const bP = box(P), isF = (q) => { const b = box(q); return b.y1 > bP.y1 - bP.h * .15 && b.y0 > bP.y0 + bP.h * .45; }; fin = all.filter(isF).flat(); all = all.filter(q => !isF(q)); }
+    // 가로 홀소리(ㅗㅛㅜㅠㅡ)가 받침에 붙어 한 덩어리면(출·줄·굴: ㅜ 꼭지가 ㄹ에 닿음) 맨 위의 넓은 가로획(+꼭지)까지를 가운뎃소리, 그 아래를 받침으로 나눔
+    const barSplit = (Q) => {
+      if (!jong || !Q.length || !"ㅗㅛㅜㅠㅡ".includes(jung)) return null;
+      const bP = box(P), bQ = box(Q), cnt = new Map(); Q.forEach(p => cnt.set(p[1], (cnt.get(p[1]) || 0) + 1));
+      let y = bQ.y0; while (y <= bQ.y0 + bQ.h * .3 && (cnt.get(y) || 0) < bP.w * .9) y++;
+      if (y > bQ.y0 + bQ.h * .3) return null;   // 맨 위 30% 안에 거의 글자 폭인 가로획이 없음
+      while ((cnt.get(y) || 0) >= bP.w * .5) y++;   // 가로획 끝
+      const stub = cnt.get(y) || 0;
+      if ("ㅜㅠ".includes(jung)) while (y < bQ.y1 && (cnt.get(y) || 0) < Math.max(stub * 2.5, bP.w * .3)) y++;   // 꼭지를 지나 받침 윗줄까지
+      const lo = Q.filter(p => p[1] >= y);
+      return lo.length > bP.w * .5 ? [Q.filter(p => p[1] < y), lo] : null;
+    };
+    if (fin.length) { const sp = barSplit(fin); if (sp) { all = [...all, sp[0]]; fin = sp[1]; } }
+    const flat = (L) => L.flat(), byX1 = (L) => L.reduce((m, q) => box(q).x1 > box(m).x1 ? q : m), byY1 = (L) => L.reduce((m, q) => box(q).y1 > box(m).y1 ? q : m);
+    let ini = [], vow = [];
+    // ㅓ·ㅕ·ㅔ·ㅖ의 짧은 가로획이 기둥과 떨어져 있으면(굵은 글자) 기둥 바로 왼쪽의 납작한 덩어리도 가운뎃소리
+    const vert = (L) => { const v = byX1(L), bv = box(v), V2 = L.filter(q => { const b = box(q); return q === v || b.x0 >= bv.x0 || ("ㅓㅕㅔㅖㅝㅞ".includes(jung) && b.h < BTHR.k * .15 && b.x1 >= bv.x0 - BTHR.k * .06 && b.y0 >= bv.y0 + bv.h * .15 && b.y1 <= bv.y1); }); return [L.filter(q => !V2.includes(q)), V2]; };
+    const hori = (L) => { const h = byY1(L), hy = box(h).y0; const H2 = L.filter(q => q === h || box(q).y0 >= hy); return [L.filter(q => !H2.includes(q)), H2]; };
+    if (!all.length) return [];
+    if ("ㅗㅛㅜㅠㅡ".includes(jung)) {
+      let [a, b] = hori(all);
+      // 한 덩어리(구: ㄱ 다리가 ㅜ 가로획에 닿음)면 가장 아래의 거의 글자 폭인 가로획 윗줄에서 나눔, 없으면 빈 줄
+      const wideTop = (Q) => { const b = box(Q), cnt = new Map(); Q.forEach(p => cnt.set(p[1], (cnt.get(p[1]) || 0) + 1)); let y = b.y1; while (y > b.y0 + b.h * .3 && (cnt.get(y) || 0) < b.w * .7) y--; if (y <= b.y0 + b.h * .3) return null; while ((cnt.get(y - 1) || 0) >= b.w * .5) y--; return y - 1; };
+      if (!a.length) { const Q = flat(all), y = wideTop(Q) ?? topGap(Q); a = [Q.filter(p => p[1] <= y)]; b = [Q.filter(p => p[1] > y)]; }
+      let vb = flat(b);
+      if (!fin.length) { const sp = barSplit(vb); if (sp) { vb = sp[0]; fin = sp[1]; } }
+      ini = flat(a); vow = V[jung](vb);
+    } else if (MIX[jung]) {
+      let [a, b] = vert(all), hp;
+      if (a.length >= 2) { const [a2, h2] = hori(a); a = a2; hp = flat(h2); }
+      else { const Q = flat(b), x = stemX(Q, .5, 1) - box(Q).w * .06; hp = Q.filter(p => p[0] < x); b = [Q.filter(p => p[0] >= x)]; }
+      ini = flat(a); vow = [...V[MIX[jung][0]](hp.length ? hp : flat(b)), ...V[MIX[jung][1]](flat(b))];
+    } else {
+      let [a, b] = vert(all);
+      if (!a.length) {   // 첫소리와 가운뎃소리가 한 덩어리(명): 기둥(가장 높게 찬 열) 왼쪽으로 가다 첫소리 세로획(높게 찬 열)을 만나는 자리에서 나눔
+        const Q = flat(all), bq = box(Q), cnt = new Map(); Q.forEach(([x]) => cnt.set(x, (cnt.get(x) || 0) + 1));
+        const c = (x) => cnt.get(x) || 0, sx = stemX(Q, .55, 1), mx = c(sx);
+        let l = sx; while (l > bq.x0 && c(l - 1) >= mx * .6) l--;
+        let e = l - 1; while (e > bq.x0 && c(e) < mx * .6) e--;
+        const x = e > bq.x0 ? e : rightGap(Q);
+        a = [Q.filter(p => p[0] <= x)]; b = [Q.filter(p => p[0] > x)];
+      }
+      ini = flat(a); let vp = flat(b);
+      // ㅓ·ㅕ·ㅔ·ㅖ 가로획이 첫소리에 붙어 있으면(명의 ㅁ+ㅕ): 첫소리 오른쪽 세로 기둥(높게 찬 열)에서 잘라 그 오른쪽을 가운뎃소리로
+      if ("ㅓㅕㅔㅖ".includes(jung) && ini.length) {
+        const bv = box(vp), bi = box(ini);
+        const vc = new Map(); vp.forEach(([x]) => vc.set(x, (vc.get(x) || 0) + 1));
+        const vmax = Math.max(...vc.values()), sw = [...vc.values()].filter(n => n >= vmax * .5).length;
+        // 가운뎃소리에 이미 가로획이 들어 있으면(기둥 폭의 2배보다 넓음) 첫소리를 건드리지 않음(처·쳐·전의 ㅊ·ㅈ)
+        if (bv.w <= sw * 2 && bi.x1 >= bv.x0 - BTHR.k * .06) {
+          const cnt = new Map(); ini.forEach(([x]) => cnt.set(x, (cnt.get(x) || 0) + 1));
+          let sx = bi.x1; while (sx > bi.x0 && (cnt.get(sx) || 0) < bi.h * .45) sx--;
+          const mv = ini.filter(p => p[0] > sx && p[1] >= bv.y0 && p[1] <= bv.y1);
+          if (mv.length && mv.length < ini.length * .5) { const ms = new Set(mv); ini = ini.filter(p => !ms.has(p)); vp = [...vp, ...mv]; }
+        }
+      }
+      vow = V[jung](vp);
+    }
+    const rest = flat(all);
+    const cons = (j, Q) => { if (!Q.length) return []; if (C[j]) return C[j](Q); const [a, b] = halves(Q); return [...(C[j[0]] ? C[j[0]](a.length ? a : Q) : []), ...(C[j[1]] ? C[j[1]](b.length ? b : Q) : [])]; };
+    // 실은 자모 사이만(작가 2026-12-15 "한 자음 모음 내에서는 잇는 선은 표기하지 않아. 최소 단위는 자음모음 한개야"): 자모 = [첫 획의 처음, 마지막 획의 끝]
+    // 실 끝은 획 끝 윤곽에서 획 안쪽으로 조금(글자 뒤에 숨게 → 실이 글자 외곽 밖으로 삐져나오지 않음, 작가 2026-12-15)
+    const J = (L, Q) => L.length ? [[inw(L[0][0], Q), inw(L[L.length - 1][1], Q)]] : [];
+    const used = new Set([...ini, ...fin]), vq = P.filter(p => !used.has(p));
+    return [...J(cons(cho, ini.length ? ini : rest), ini.length ? ini : rest), ...J(vow, vq), ...J(cons(jong, fin), fin)];
+  };
+})();
+
+function strokesOf(ch, font, wt = "400") {
+  const key = wt + " " + font + "|" + ch;
   if (strokeMemo.has(key)) return strokeMemo.get(key);
-  const k = BTHR.k, c = document.createElement("canvas"), g = c.getContext("2d");
-  g.font = `${k}px ${font}`;
+  const k = BTHR.k, c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+  g.font = `${wt} ${k}px ${font}`;
   const m = g.measureText(ch), pad = Math.round(k * .2);
   const W = Math.ceil(m.width) + pad * 2, H = Math.ceil(k * 1.6), B = Math.round(k * 1.15);
   c.width = W; c.height = H;
-  g.font = `${k}px ${font}`; g.fillStyle = "#000"; g.textBaseline = "alphabetic"; g.fillText(ch, pad, B);
-  const px = g.getImageData(0, 0, W, H).data, im = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) im[i] = px[i * 4 + 3] > 110 ? 1 : 0;
-  // Zhang-Suen 세선화
-  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : im[y * W + x];
-  const nb = (x, y) => [at(x, y - 1), at(x + 1, y - 1), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1), at(x - 1, y + 1), at(x - 1, y), at(x - 1, y - 1)];
-  for (let changed = true; changed;) {
-    changed = false;
-    for (let step = 0; step < 2; step++) {
-      const del = [];
-      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-        if (!im[y * W + x]) continue;
-        const p = nb(x, y), b = p.reduce((a, v) => a + v, 0);
-        if (b < 2 || b > 6) continue;
-        let a = 0; for (let i = 0; i < 8; i++) if (!p[i] && p[(i + 1) % 8]) a++;
-        if (a !== 1) continue;
-        if (step === 0 ? (p[0] * p[2] * p[4] || p[2] * p[4] * p[6]) : (p[0] * p[2] * p[6] || p[0] * p[4] * p[6])) continue;
-        del.push(y * W + x);
-      }
-      if (del.length) { changed = true; del.forEach(i => im[i] = 0); }
-    }
-  }
-  const N8 = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
-  const nbrs = (i) => { const x = i % W, y = (i / W) | 0, r = []; for (const [dx, dy] of N8) if (at(x + dx, y + dy)) r.push((y + dy) * W + x + dx); return r; };
-  // 끝점 = 이웃 하나, 또는 이웃 둘이 서로 붙어 있음(뼈대 끝이 두 칸짜리 꺾임으로 끝나는 경우)
-  const touch = (a, b) => Math.abs(a % W - b % W) <= 1 && Math.abs(((a / W) | 0) - ((b / W) | 0)) <= 1;
-  const isEnd = (i) => { const n = nbrs(i); return n.length === 1 || (n.length === 2 && touch(n[0], n[1])); };
-  // 잔가지 쳐내기: 끝점에서 갈림길까지가 짧으면(네모난 획 끝에 생기는 갈래) 지움
-  const spur = k * .07;
-  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < W * H; i++) {
-    if (!im[i] || !isEnd(i)) continue;
-    const path = [i]; let prev = -1, cur = i;
-    for (;;) {
-      const nx = nbrs(cur).filter(j => j !== prev && !path.includes(j) && !(cur === i && nbrs(i).length === 2 && j !== nbrs(i)[0]));
-      if (nbrs(cur).length >= 3 && cur !== i) { path.pop(); break; }
-      if (nx.length !== 1 || path.length > spur) break;
-      prev = cur; cur = nx[0]; path.push(cur);
-    }
-    if (path.length <= spur && nbrs(cur).length >= 3) path.forEach(j => im[j] = 0);
-  }
-  // 덩어리마다 끝점
-  const seen = new Uint8Array(W * H), comps = [];
-  for (let i = 0; i < W * H; i++) {
-    if (!im[i] || seen[i]) continue;
-    const q = [i], all = []; seen[i] = 1;
-    while (q.length) { const j = q.pop(); all.push(j); for (const n of nbrs(j)) if (!seen[n]) { seen[n] = 1; q.push(n); } }
-    if (all.length < 4) continue;                                    // 티끌만 버림(작은 점·짧은 획도 다 이음)
-    const ends = all.filter(isEnd).map(j => [j % W, (j / W) | 0]);
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    all.forEach(j => { const x = j % W, y = (j / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
-    // 닫힌 획(ㅇ·ㅁ·O·D)도 이음(작가 2026-12-14 "방 이면 ㅂ ㅏ ㅇ 이 전부 이어져야해"): 끝점이 없으면 고리 위 왼쪽 위 점으로 들어가 오른쪽 아래 점으로 나옴
-    const pool = ends.length >= 2 ? ends : all.map(j => [j % W, (j / W) | 0]);
-    const sc = (p) => p[0] + p[1];
-    const s = pool.reduce((a, p) => sc(p) < sc(a) ? p : a), e = pool.reduce((a, p) => sc(p) > sc(a) ? p : a);
-    comps.push({ s, e, x0, x1, y0, y1 });
-  }
-  // 쓰는 순서: 세로로 겹치는 덩어리끼리 한 줄(첫소리·가운뎃소리 / 받침), 줄 안에서는 왼쪽부터(가로로 거의 겹치면 위부터)
-  comps.sort((a, b) => a.y0 - b.y0);
-  const rows = [];
-  comps.forEach(cp => { const r = rows.find(r => r.some(o => cp.y0 < o.y1 && o.y0 < cp.y1)); r ? r.push(cp) : rows.push([cp]); });
-  rows.sort((a, b) => Math.min(...a.map(o => o.y0)) - Math.min(...b.map(o => o.y0)));
-  const before = (a, b) => {
-    const ov = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), nar = Math.min(a.x1 - a.x0, b.x1 - b.x0) || 1;
-    return ov > nar * .5 ? a.y0 - b.y0 : a.x0 - b.x0;
-  };
-  const list = rows.flatMap(r => r.sort(before)).map(cp => ({ s: [(cp.s[0] - pad) / k, (cp.s[1] - B) / k], e: [(cp.e[0] - pad) / k, (cp.e[1] - B) / k] }));
-  const out = { asc: m.fontBoundingBoxAscent / k, list };
-  strokeMemo.set(key, out);
+  g.font = `${wt} ${k}px ${font}`; g.fillStyle = "#000"; g.textBaseline = "alphabetic"; g.fillText(ch, pad, B);
+  const px = g.getImageData(0, 0, W, H).data, P = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 110) P.push([x, y]);
+  const em = (p) => [(p[0] - pad) / k, (p[1] - B) / k];
+  const out = { asc: m.fontBoundingBoxAscent / k, list: PEN(ch, P).map(([s, e]) => ({ s: em(s), e: em(e) })) };
+  if (document.fonts.status === "loaded" && document.fonts.check(`${wt} ${k}px ${font}`)) strokeMemo.set(key, out);   // 글꼴이 다 불러와지기 전(맥에 깔린 다른 판·대신 쓴 글꼴로 잴 수 있음)에는 기억하지 않음
   return out;
+}
+// 랜딩 버튼의 잇는 실 = 글자 외곽선 모서리를 잇는 선(작가 2026-12-15 일러스트에서 [방명록 남기기]를 직접 이음 + "그냥 선을 기준으로 잇는게 아닌, 글자 등 외곽선을 만들어서, 외곽선을 기준으로 이어야해",
+// 작은 버튼은 "원래대로"). 버튼_괄호_1920.ai: [방명록 남기기] = 작가가 그린 점 그대로, [시작하기] = 같은 규칙으로 글꼴 외곽선에서 잰 점(맞닿은 자모는 한 덩어리, 들어감 = 첫 획 끝 왼쪽 위 모서리, 나감 = 마지막 획 끝 모서리 중 다음 쪽, ㅇ = 위 → 오른쪽 아래).
+// 단위 em, 원점 = 첫 글자 왼쪽(글자 자리)·기준선. 점 순서 = 첫 덩어리의 처음, 그 끝, 다음 덩어리의 처음 … 마지막 끝(btnThread가 앞뒤에 괄호 점을 붙여 둘씩 이음)
+const OUTLINE_THREAD = {
+  "방명록 남기기": { pts: [[0.1471, -0.71886], [0.55142, -0.32305], [0.7244, -0.75921], [0.74562, -0.26787], [0.48669, -0.21905], [0.76244, 0.00619], [1.26456, -0.7157], [1.87049, -0.26893], [1.72206, -0.21377], [1.89594, 0.01244], [2.44035, -0.7454], [3.128, -0.20605], [2.4223, -0.11903], [2.9996, 0.12239], [4.01517, -0.71675], [4.46484, -0.41033], [4.58263, -0.75574], [4.62469, -0.28458], [4.12737, -0.20658], [4.67496, 0.1261], [5.16682, -0.66978], [5.10315, -0.15564], [5.72394, -0.75735], [5.81468, 0.08312], [6.25081, -0.63638], [6.20308, -0.16042], [6.8191, -0.76371], [6.91142, 0.08312]] },
+  "GRID": { pl: 0.51509, pr: 0.42805, pts: [[0.14233, -0.60728], [0.44936, -0.00962], [0.65665, -0.64633], [1.03983, -0.0078], [1.21962, -0.64629], [1.58036, -0.00962], [1.79765, -0.64633], [2.08739, -0.05682]] },
+  "ROW": { pl: 0.48509, pr: 0.44605, pts: [[0.08862, -0.64635], [0.47183, -0.0078], [0.70812, -0.60637], [0.95586, -0.04962], [1.17665, -0.64633], [1.57623, -0.01042]] },
+  "완료": { pl: 0.46809, pr: 0.35705, pts: [[0.1979, -0.63771], [0.67023, -0.29853], [0.76466, -0.75932], [0.76464, -0.11494], [0.33714, -0.13216], [0.83835, 0.06467], [1.34064, -0.70933], [2.02236, -0.05333]] },
+  "처음으로": { pl: 0.43109, pr: 0.35705, pts: [[0.26962, -0.71635], [0.51935, -0.67262], [0.16864, -0.54833], [0.64036, -0.13597], [0.61865, -0.38333], [0.85536, 0.08938], [1.34664, -0.63855], [1.87289, -0.49827], [1.22568, -0.32935], [2.02236, -0.28362], [1.34665, -0.17033], [1.90136, 0.12338], [2.4975, -0.63855], [2.95985, -0.34821], [2.32163, -0.05535], [3.11836, -0.05533], [3.53265, -0.70633], [4.21436, -0.05433]] },
+};
+// 작은 버튼(작가 2026-12-15 "지금 일러스트레이터에서 수정한거 웹에 적용하자"): 일러스트의 괄호 자리·다리·실 굵기 그대로.
+// 괄호 선 가운데가 기준선 위 50.61/44em·아래 20.40/44em(랜딩과 같은 비율), 왼쪽·오른쪽은 표의 pl·pr(글자 자리 ↔ 괄호 선 가운데, em),
+// 다리 = 선 가운데부터 .27902em(바깥 끝부터 + 괄호 굵기 반), 잇는 실 = 1920에서 0.3px(랜딩 글자 --cvb 44px 기준 비율). 표에 없는 버튼(영수증 이전·다음 등)은 그대로
+function tuneBtn(b) {
+  const t = b.querySelector("span")?.firstChild?.textContent, o = t && OUTLINE_THREAD[t];
+  if (!o || o.pl === undefined) return;
+  const h = "var(--bw) / 2";
+  b.style.padding = `calc(.0825em + ${h}) calc(${o.pr}em + ${h}) calc(.08137em + ${h}) calc(${o.pl}em + ${h})`;
+  b.style.lineHeight = "1.45";                                                   // 위 여백 값은 줄 높이 1.45 기준(쓰는 단 버튼은 1.6을 물려받아 2px 커졌음)
+  b.style.setProperty("--leg", `calc(.27902em + ${h})`);
+  b.style.setProperty("--tw", "calc(var(--cvb) * .3 / 44)");
 }
 function btnThread(b) {
   b.querySelector(".bthr")?.remove();
   const sp = b.querySelector("span"), br = b.getBoundingClientRect();
   if (!sp || !br.height) return;
   const cs = getComputedStyle(b), fs = parseFloat(cs.fontSize), font = cs.fontFamily;
-  const bt = fs * .28, lw = 1.3;                                  // 괄호 다리 길이(.28em)·굵기 = style.css .menu button::before/::after
-  const pts = [[lw / 2, br.height - bt]];                         // 아래 괄호 왼쪽 꺾인 끝
+  const bt = fs * .28, lw = parseFloat(cs.getPropertyValue("--bw")) || 1.3;                                  // 괄호 다리 길이(.28em)·굵기 = style.css 버튼 괄호
+  const pts = [[lw / 2, br.height - bt]];                                       // 처음 = 아래 괄호 왼쪽 꺾인 끝
   const tn = sp.firstChild, txt = tn?.textContent || "";
+  const OT = OUTLINE_THREAD[txt]?.pts;
+  if (OT && tn) {                                                                // 일러스트에서 이은 버튼: 외곽선 모서리 점(실 끝은 외곽선 안으로 글자 0.6/44)
+    const leg = parseFloat(getComputedStyle(b, "::before").height) || bt, ins = fs * .6 / 44 * Math.SQRT1_2;
+    const r = document.createRange(); r.setStart(tn, 0); r.setEnd(tn, 1);
+    const q = document.createElement("s"); q.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline"; sp.append(q);
+    const ox = r.getBoundingClientRect().left - br.left, base = q.getBoundingClientRect().top - br.top; q.remove();
+    pts[0] = [lw - ins, br.height - leg + ins];                                   // 아래 괄호 왼쪽 다리 위 안쪽 모서리(다리 안으로)
+    OT.forEach(([x, y]) => pts.push([ox + x * fs, base + y * fs]));
+    pts.push([br.width - lw + ins, leg - ins]);                                   // 위 괄호 오른쪽 다리 아래 안쪽 모서리
+  } else
   for (let i = 0; i < txt.length; i++) {
     if (!txt[i].trim()) continue;
     const r = document.createRange(); r.setStart(tn, i); r.setEnd(tn, i + 1);
-    const cr = r.getBoundingClientRect(), st = strokesOf(txt[i], font);
+    const cr = r.getBoundingClientRect(), st = strokesOf(txt[i], font, cs.fontWeight);
     const ox = cr.left - br.left, base = cr.top - br.top + st.asc * fs;
     st.list.forEach(o => pts.push([ox + o.s[0] * fs, base + o.s[1] * fs], [ox + o.e[0] * fs, base + o.e[1] * fs]));
   }
-  pts.push([br.width - lw / 2, bt]);                              // 위 괄호 오른쪽 꺾인 끝
+  if (!(OT && tn)) pts.push([br.width - lw / 2, bt]);   // 끝 = 위 괄호 오른쪽 꺾인 끝
   let d = "";
-  for (let i = 0; i + 1 < pts.length; i += 2) d += `M${pts[i][0].toFixed(2)} ${pts[i][1].toFixed(2)}L${pts[i + 1][0].toFixed(2)} ${pts[i + 1][1].toFixed(2)}`;
+  for (let i = 0; i + 1 < pts.length; i += 2) d += `M${pts[i][0].toFixed(2)} ${pts[i][1].toFixed(2)}L${pts[i + 1][0].toFixed(2)} ${pts[i + 1][1].toFixed(2)}`;   // 앞 자모의 끝 → 다음 자모의 처음
   const NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg"), pa = document.createElementNS(NS, "path");
   sv.setAttribute("class", "bthr"); sv.setAttribute("aria-hidden", "true");
   sv.setAttribute("width", br.width); sv.setAttribute("height", br.height);
@@ -1934,6 +2151,7 @@ function btnThread(b) {
 
 function fills() {
   document.querySelectorAll(".menu button:not(.sw)").forEach(b => {   // 색 견본은 채움 대신 실을 꿰는 호버(threadSwatch)
+    tuneBtn(b);
     b.querySelector(".fill")?.remove(); b.querySelector(".bthr")?.remove();   // 실은 채움 안 반전 글에 복사되지 않게 먼저 뺌
     const br = b.getBoundingClientRect(), cs = getComputedStyle(b), em = parseFloat(cs.fontSize);
     if (!br.height) return;
@@ -1989,10 +2207,11 @@ function sizeBody() {
 }
 /* ---------- 시작 ---------- */
 async function start() {
-  try { await Promise.all([document.fonts.load(`16px "Monoplex KR"`), document.fonts.load(`16px "Geodeup2"`, "가")]); } catch {}
+  try { await Promise.all([document.fonts.load(`16px "Monoplex KR"`), document.fonts.load(`600 16px "Monoplex KR"`), document.fonts.load(`16px "Geodeup2"`, "가")]); } catch {}
+  document.querySelectorAll(".menu button:not(.sw)").forEach(tuneBtn);   // 버튼 크기를 먼저 정함(일러스트 여백)
   layout(); sizeBody(); buildSwatches(); fills();
   entries = DEMO !== null ? demoEntries() : load(); looks.length = 0;
-  if (DEMO === null) guardStore().then((all) => { if (all) { entries = all; looks.length = 0; renderAll(); if (cover.on) buildCover(); } });   // IndexedDB에서 되살린 글이 있으면 다시 그림
+  if (DEMO === null) guardStore().then((all) => { if (all) { entries = all; looks.length = 0; renderAll(); if (cover.on) buildCover(); } ghSync(); });   // IndexedDB에서 되살린 글이 있으면 다시 그림
   defaultTone();
   renderAll();
   showCover(false);                                  // 새로고침·처음 켤 때: 표지가 바로(등장 연출 없음)

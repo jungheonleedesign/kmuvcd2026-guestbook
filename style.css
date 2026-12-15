@@ -17,8 +17,19 @@
   src: url("assets/fonts/MonoplexKR-Regular.ttf") format("truetype");
   font-display: block;
 }
+@font-face {
+  font-family: "Monoplex KR";
+  src: url("assets/fonts/MonoplexKR-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: block;
+}
 
+/* 괄호 굵기(--bw)를 px 값으로 읽으려고 길이로 등록(app.js btnThread·글자 외곽 비킴이 읽음) */
+@property --bw { syntax: "<length>"; inherits: true; initial-value: 1.3px; }
 :root {
+  /* 버튼 괄호·잇는 실 굵기 = 랜딩 버튼과 같은 값을 모든 버튼에(작가 2026-12-15 "대괄호와 잇는 선의 두께를 안쪽 버튼들에도 적용을해봐") */
+  --cvb: 28px;   /* 랜딩 버튼 글자(app.js buildCover가 다시 정함) */
+  --bw: calc(round(down, var(--cvb) * .05, 1px) + .3mm); --tw: calc(var(--cvb) * .017 + .1mm);
   --fs: 15px;      /* 기본 글자 */
   --wf: 24px;      /* 쓰는 글자 */
   --m: 27px;       /* 바깥 여백 */
@@ -56,7 +67,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .menu button { position: relative; letter-spacing: .04em; background-color: var(--paper); padding: .24em .9em; }
 /* 틀 = 위아래 괄호(작가 2026-12-14 "아니, 그 이전, [ ] 모양으로 복구" → "아니, 대괄호가 위아래로 있어야지"): 계단·베틀 틀 전의 모양(6e525f4)으로.
    위 선은 양끝이 아래로, 아래 선은 양끝이 위로 짧게 꺾임. 회색. 양옆은 열려 있음. 괄호 1 → 2px, 사선 실 1 → .5px(작가 2026-12-14 "대괄호는 지금보다 두껍게, 실은 더 얇게") */
-.menu button::before, .menu button::after { content: ""; position: absolute; left: 0; right: 0; height: .28em; border: 1.3px solid var(--ink);   /* 검정(작가 2026-12-14 "1.5px로 괄호를 설정하고, 색을 검은색으로"), 1.5 → 1.3px("0.2px만 더 얇게") */ pointer-events: none; z-index: 0; }
+.menu button::before, .menu button::after { content: ""; position: absolute; left: 0; right: 0; height: var(--leg, .28em); border: var(--bw, 1.3px) solid var(--ink);   /* 검정(작가 2026-12-14 "1.5px로 괄호를 설정하고, 색을 검은색으로"), 1.5 → 1.3px("0.2px만 더 얇게") */ pointer-events: none; z-index: 0; }
 .menu button::before { top: 0; border-bottom: 0; }
 .menu button::after { bottom: 0; border-top: 0; }
 /* 버튼 실(작가 2026-12-14 "버튼 내부 글자와 대괄호까지를 로고에서처럼 실로 전부 연결 … 획의 끝과 끝을 연결"):
@@ -64,7 +75,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
    글자·괄호 뒤(획 위를 지나는 부분은 획에 가려짐). 채움(호버·고른 보기) 안에는 실 없음 = 단색 */
 .menu button:not(.sw) { isolation: isolate; }
 .bthr { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: -1; }
-.bthr path { fill: none; stroke: var(--ink); stroke-width: .15px; stroke-linecap: round; }   /* 글자와 같은 색, 굵기만 얇게(작가 2026-12-14) */
+.bthr path { fill: none; stroke: var(--ink); stroke-width: var(--tw, .15px); stroke-linecap: butt;   /* 끝을 각지게: 실 끝이 획 밖으로 둥글게 나오지 않게(2026-12-15) */ }   /* 글자와 같은 색, 굵기만 얇게(작가 2026-12-14) */
 /* 고른 보기(GRID/ROW): 틀 안이 실 색으로 꽉 차 있음(작가 2026-12-14 "grid row에서 선택되어있는 부분은 컬러로 채워져있게").
    고르는 순간은 바로 참, 다른 쪽을 고르면 원래 호버처럼 위 올부터 풀림 */
 #viewMenu button.on .fill { display: block; }
@@ -223,5 +234,21 @@ body.grid .bar.y, body.row .bar.x { display: none; }
 .cvMark { position: absolute; left: 50%; top: var(--cvy); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: var(--cvg);
   padding: var(--cvp) calc(var(--cvp) * 1.6); }   /* 바탕 상자 없앰(작가 2026-12-14 피드백 "흰박스가 약간 이질적"): 로고 ~ 버튼 자리에서만 가로실이 안 보임(app.js coverHole·drawCoverFrame clip), 세로실은 보임 */
 .cvMark .logo { display: block; height: var(--cvl); width: auto; aspect-ratio: 182.93 / 25.69; fill: var(--tc); }
-.cvGo { font-size: var(--cvb); }   /* 방명록임은 버튼 문구로(작가 2026-12-14 '로고와 충돌' → '버튼 문구로') */   /* [ 시작하기 ]: 메뉴 버튼과 같은 위아래 괄호·호버 채움·누름(작가 2026-12-14 "시작하기 버튼을 넣을거야") */
+.cvGo { font-size: var(--cvb); }
+.cvLogo { position: relative; display: block; line-height: 0; }
+.cvLogo .logo { position: relative; }
+/* 유리(작가 2026-12-15 "유리효과를 방명록에도 적용해보자"): 영수증 웹 랜딩과 같은 값 — 로고 글자 모양을 조금 부풀린 자리(title-glass-mask.svg)에 바탕색 45% + 5px 흐림, 버튼 상자 = 바탕색 82% + 4px 흐림 */
+.cvGlass { position: absolute;
+  left: calc(-3 / 182.93303 * 100%); right: calc(-3 / 182.93303 * 100%); top: calc(-3 / 25.69017 * 100%); bottom: calc(-3 / 25.69017 * 100%);
+  background: color-mix(in srgb, var(--paper) 45%, transparent);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  -webkit-mask: url("assets/logo/title-glass-mask.svg") center / 100% 100% no-repeat; mask: url("assets/logo/title-glass-mask.svg") center / 100% 100% no-repeat; }
+.cvGo button { background-color: color-mix(in srgb, var(--paper) 82%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); font-weight: 600; padding: .13932em .35523em .13818em .48432em; --bw: calc(var(--cvb) * 5 / 44); --tw: calc(var(--cvb) * .9 / 44); --leg: calc(var(--cvb) * 13.25 / 44); }
+/* 랜딩 버튼 = 일러스트에서 작가가 고친 [방명록 남기기](작가 2026-12-15 "'방명록 남기기' 버튼을 기준으로, 버튼에서 글씨와 대괄호의 여백을 조정"): 글자 44px일 때 괄호 5px·다리 13.25px(바깥 끝부터)·잇는 실 0.9px.
+   여백 = 괄호 선 가운데가 기준선 위 50.61 · 아래 20.40, 첫 글자 잉크 왼쪽 24.82 · 마지막 글자 잉크 오른쪽 22.75 떨어지게(줄 높이 1.45, 글자 사이 .04em 기준으로 잰 값). 작은 버튼은 그대로 */   /* 괄호 +0.3mm·실 +0.1mm(작가 2026-12-15 "0.2mm만 늘려보자" → "대괄호 0.1밀리미터 더 두껍게, 잇는 실은 0.1밀리미터 더 얇게") */   /* 랜딩 버튼: 굵은 글자 + 괄호(1080 약 3.3px)·잇는 실(약 1.4px)도 굵게(작가 2026-12-15 "로고크기를 키우고, 온보딩 화면의 버튼 폰트도 두껍게하고, 대괄호와 연결선도 전부 두껍게. 그리고, 더 크게해보자") */   /* 바탕 상자 없이(작가 2026-12-14 "박스로 안하고"): 글자·괄호 외곽만 가로실이 비킴(app.js coverKnock) */   /* 방명록임은 버튼 문구로(작가 2026-12-14 '로고와 충돌' → '버튼 문구로') */   /* [ 시작하기 ]: 메뉴 버튼과 같은 위아래 괄호·호버 채움·누름(작가 2026-12-14 "시작하기 버튼을 넣을거야") */
 .cvCloth { position: absolute; left: 0; top: 0; display: block; }   /* 씨실(가로 실)만 옅게, 날실은 그대로 — app.js COVER.weftA */
+
+/* 버튼 괄호는 테두리 대신 면으로 그림(2026-12-15부터 모든 버튼): 테두리는 Chrome이 정수 px로 내려 2.2px·2.96px가 다 2px로 보여서(작가 2026-12-15 "0.2mm만 늘려보자") */
+.menu button:not(.sw)::before, .menu button:not(.sw)::after { border: 0; --g: linear-gradient(var(--ink), var(--ink));
+  background: var(--g) 0 0 / 100% var(--bw) no-repeat, var(--g) 0 0 / var(--bw) 100% no-repeat, var(--g) 100% 0 / var(--bw) 100% no-repeat; }
+.menu button:not(.sw)::after { background-position: 0 100%, 0 0, 100% 0; }
