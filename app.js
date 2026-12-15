@@ -82,8 +82,8 @@ function layout() {
   RF = Math.max(8, Math.round(FS * 0.75));           // ROW 실 글자: 글보다 작게
   RX = Math.round(FS * 2.6);                         // ROW 식서에서 꺾이는 너비
   // ROW 글 크기 = 기본 글자 그대로(작가 2026-12-14 "row의 글자는 왜 커졌지? 이거는 원래대로 복구해놔" — 1.25배로 키웠던 것을 되돌림)
-  RFS = FS;
-  LH = Math.round(FS * 1.45);
+  RFS = FS + 0.8 * 96 / 72;   // ROW·GRID 글자 = 기본 글자 + 0.8pt(1.07px)(작가 2026-12-16 "방명록 왼쪽 레이아웃의 폰트는 약간 키워. 3pt정도만 키워보자" → "2pt다시 줄여. 너무 커" → "row 내용부분 글씨크기를 0.2pt만 줄이고, grid에서도 글자크기를 통일할거야 그 사이즈로")
+  LH = Math.round(RFS * 1.45);
   TOP = Math.round(MG * 2.6);
   BH = Math.round(MG + FS * 2.2 + 5 + FS * 0.9);    // 판 아래 띠 높이: 날짜·시각 줄 + 스크롤 막대
   WW = Math.round(RFS * 1.056 * 7);
@@ -135,7 +135,7 @@ const looks = [];
 // 12-13 첫 판에 남은 옛 색 값은 새 색으로 바꿔 읽음(작가 2026-12-13 "0e6c7b, 4369b2, 263a80 이렇게 실색을 정하자")
 const OLDC = { "#096c7b": "#0e6c7b", "#4269b2": "#4369b2" };
 // 정한 세 색이 아닌 c(12-08 방문객이 슬라이더로 고르던 판에 남은 연한 색 등)는 무시하고 시드로 정함
-// (작가 2026-12-13 "한 후기만 색이 너무 연해" — 12.08 22:56 글)
+// (작가 2026-12-13 "이 후기만 색이 너무 연해" — 12.08 22:56 글)
 const cOk = (c) => { c = c && (OLDC[c.toLowerCase()] || c.toLowerCase()); return THREADS.includes(c) ? c : null; };
 const colorOf = (i) => cOk(entries[i].c) || THREADS[Math.floor(seededRandom(((entries[i].s || entries[i].at) % 4294967296) ^ 0x51ed27)() * THREADS.length)];
 // 새 글의 색: 바로 앞 글과 다른 색 중 하나
@@ -155,6 +155,7 @@ const adv = (() => {                             // Geodeup2 글자 폭
   return (ch, f) => { const k = ch + f; if (!m.has(k)) { c.font = `${f}px "Geodeup2"`; m.set(k, c.measureText(ch).width); } return m.get(k); };
 })();
 const wM = (ch) => (/[ᄀ-ᇿㄱ-ㆎ가-힣]/.test(ch) ? 1.056 : 0.528) * FS;   // Monoplex 글자 폭(한글 = 영문 2자)
+const wG = (ch) => wM(ch) * RFS / FS;                                     // GRID 글자(닉네임·펼친 글·시각) 폭 = ROW와 같은 크기(RFS)
 const DPR = () => Math.max(1, Math.round(devicePixelRatio || 1));
 
 /* ---------- 쓰는 단 옆 실: 치는 대로 위→아래 ---------- */
@@ -221,7 +222,9 @@ function setTone(c) {
 // 호버 = 색이 왼쪽에서 오른쪽으로 바뀜(바탕색 위 그 색 실 + 그 색 테두리), 실 글자는 움직이지 않음. 실 글자 하나 폭 = 한 번(박자 BEAT).
 // 떼면 원래 색이 역시 왼쪽에서 오른쪽으로 돌아옴. 고른 견본은 호버 없음(threadSwatch)
 function buildSwatches() {
-  const h = Math.round(FS * 1.5), w = Math.round(FS * 3.6), f = Math.max(5, Math.round(h * 0.34)), axis = h / 2, lk = looksFor(1);
+  // 견본 높이 = 같은 줄 [ 완료 ] 버튼 높이(작가 2026-12-16 "실색 높이를 다른 버튼 높이만큼 올리자"), 폭 = 글자 3.6 → 4배(같은 날 "실 버튼 폭을 약간만 늘리자"), 실 글자 크기는 그대로
+  const bh = document.querySelector('.acts [data-act="done"]')?.getBoundingClientRect().height;
+  const h = Math.round(bh || FS * 1.5), w = Math.round(FS * 4), f = Math.max(5, Math.round(FS * 1.5 * 0.34)), axis = h / 2, lk = looksFor(1);
   document.querySelectorAll("#tones .sw").forEach((b, bi) => {
     const name = THREAD_NAMES[b.dataset.tone] || "실", cs = [];
     let tw = 0;
@@ -287,7 +290,7 @@ function threadOf(i) {
   [...entries[i].t].forEach((ch, j) => { if (!isThread(ch)) return; xs.push(r1(x)); cs.push(ch); js.push(j); x += adv(ch, GF); });
   // 닉네임이 시간축에 정렬(작가 2026-12-09 "닉네임을 그 시간축에 정렬되게"): 닉네임 첫 글자가 남긴 시각의 날실 선(아래 띠 시각 글자와 같은 자리)에서 시작하고,
   // 실은 닉네임 뒤 칸부터. 실이 날실 칸에 맞게 닉네임 자리를 칸 단위(o칸)로 잡음
-  const lw = [...(entries[i].n || "익명")].reduce((a, ch) => a + wM(ch), 0);
+  const lw = [...(entries[i].n || "익명")].reduce((a, ch) => a + wG(ch), 0);
   const o = Math.ceil((lw + CW * 0.5 + (CW - WT) / 2) / CW);
   return (thr[i] = { xs, cs, js, W: Math.max(CW, Math.ceil(x)), o });
 }
@@ -386,7 +389,7 @@ function yLoop() {
 // 후기 한 줄(씨실)의 그림. 칸 (줄 i, 날실 c)는 (i + c)가 짝수면 씨실이 위(평직). 줄 번호가 아니라 글 번호로 정해서 새 글이 와도 무늬가 안 바뀜
 function gridRowSVG(i, weave) {
   const rec = entries[i], chs = [...rec.t], L = chs.length, lk = looksOf(i), c0 = tcol(i), th = threadOf(i), W = th.W;
-  const axis = CH / 2, yb = r1(CH / 2 + FS * 0.36);
+  const axis = CH / 2, yb = r1(CH / 2 + RFS * 0.36);
   const fold = foldText(rec, CH, yb);
   const gy = th.js.map((j) => r1(hBase(lk[j], GF, axis))), gs = th.cs.join("");
   const nm = rec.n || "익명";
@@ -416,7 +419,7 @@ function gridRowSVG(i, weave) {
 // 같은 날 "2번으로 해보자"(던지고 멈추기): 실제 베틀처럼 북이 지나가는 동안은 매끄럽게(move초, 끝에서 느려짐), 날실이 위아래로 바뀌는 순간은 멈춤(hold초).
 // 한 번 던질 때 chunk칸쯤 나아가고, 멈추는 자리는 늘 날실 선 바로 뒤(띠가 날실을 막 덮은 자리). 던지는 수 = minSteps~maxSteps
 const FOLD = { cells: Infinity, gap: 0.08, ease: "power2.out", chunk: 5, minSteps: 3, maxSteps: 14 };   // 2026-12-14 더 부드럽게: 7칸·최대 10 → 5칸·최대 14   // 던짐·멈춤 시간은 BEAT
-const tsW = () => 11 * 0.528 * FS;
+const tsW = () => 11 * 0.528 * RFS;
 function foldText(rec, CH, yb, win = Infinity) {
   const cw = (ch) => CW * (wM(ch) > FS * 0.8 ? 1 : 0.5), lim = FOLD.cells * CW + 0.01;
   const lines = [];
@@ -436,7 +439,7 @@ function foldText(rec, CH, yb, win = Infinity) {
   const LH = Math.round(FS * 1.75), x0 = r1(-CW * 0.3);
   const rows = lines.map((ln, j) => {
     let x = 0, xs = [], str = "", cut = [];
-    for (const c of ln) { cut.push(x); if (c.ch !== " ") { xs.push(r1(x + (c.w - wM(c.ch)) / 2)); str += c.ch; } x += c.w; }
+    for (const c of ln) { cut.push(x); if (c.ch !== " ") { xs.push(r1(x + (c.w - wG(c.ch)) / 2)); str += c.ch; } x += c.w; }
     while (ln.length && ln[ln.length - 1].ch === " ") x -= ln.pop().w;
     const y = j ? CH + (j - 1) * LH : 0, h = j ? LH : CH, base = j ? r1(y + LH / 2 + FS * 0.36) : yb;
     return { xs, str, w: x, y, h, base, cut };
@@ -479,7 +482,7 @@ function refold(el) {
   if (!rec) return;
   const tW = r1(threadOf(i).W + CW * 0.3), Wf = foldText(rec, CH, 0).Wf;
   const win = Wf - CW * 0.6 <= FLOW.fitCells * CW + 0.5 ? Math.max(tW, Wf) : tW;   // 짧은·중간 글 = 글 전체, 긴 글 = 실 길이(글은 띠 안에서 흐름)
-  const f = foldText(rec, CH, r1(CH / 2 + FS * 0.36), win);
+  const f = foldText(rec, CH, r1(CH / 2 + RFS * 0.36), win);
   const old = el.querySelector(".fsvg");
   old.insertAdjacentHTML("afterend", f.svg);
   old.remove();
@@ -1079,6 +1082,8 @@ addEventListener("pointerdown", (e) => {
   const b = e.target.closest("button");
   if (b) {
     e.preventDefault();
+    // 글이 비어 흐린 [ 완료 ]는 아예 비활성: 누름·호버 없음, 누르면 글 칸으로만(작가 2026-12-16 "방명록에서 완료 흐릴때는 아예 호버도 안되게 비활성화하자")
+    if (b.dataset.act === "done" && !F.body.line.classList.contains("has")) return focusField("body");
     if (!b.classList.contains("on")) press(b);
     if (b.dataset.view) setView(b.dataset.view);
     if (b.dataset.act === "done") trySubmit();
@@ -1252,6 +1257,20 @@ function demoEntries() {
     all.push({ n: names[k % names.length], t, at, s: at, c: THREADS[(k + Math.floor(rnd() * 2) + 1) % THREADS.length] });
   }
   if (DEMO === "0") return [];
+  if (DEMO === "days" || DEMO === "day1") {               // w 시험용: 사흘(10~18시) 동안 몰렸다 뜸했다 하는 시각(무리 지어 오고, 오후에 붐빔). day1 = 첫날 15시까지
+    const out = [], days = DEMO === "day1" ? 1 : 3;
+    for (let dd = 0; dd < days; dd++) {
+      const open = Date.UTC(2026, 11, 16 + dd, 1), close = open + (DEMO === "day1" ? 5 : 8) * 3600000, busy = [0.7, 1.4, 1.1][dd];
+      let t = open + rnd() * 600000;
+      while (t < close) {
+        const h = (t - open) / 3600000, rate = busy * (0.25 + 1.6 * Math.exp(-(((h - 4.2) / 1.3) ** 2)) + 0.8 * Math.exp(-(((h - 7) / 0.6) ** 2)));   // 오후 2시쯤·5시쯤 붐빔
+        const grp = 1 + Math.floor(rnd() * rnd() * 5);     // 무리(1~5명)가 잇달아 씀
+        for (let q = 0; q < grp && t < close; q++) { const a = all[out.length % all.length]; out.push({ ...a, at: t, s: t }); t += (0.5 + rnd() * 1.5) * 60000; }
+        t += (-Math.log(1 - rnd()) / rate) * 18 * 60000;    // 다음 무리까지(붐빌수록 짧음)
+      }
+    }
+    return out;
+  }
   // 천이 몇 올이 되는지 실제로 재서 자름: half = 화면 높이 절반까지, full = 다 찬 뒤로도 글이 더 있는 상태(멈춤 확인용)
   // 랜딩 한 올 = 한 사람: half = 화면 높이 절반까지, full = 다 찬 뒤로도 글이 더 있는 상태(멈춤 확인용)
   const cap = coverGeo().cap, wrap = (m) => all.slice(0, m).filter((r) => [...r.t].some(isThread)).length;
@@ -1408,6 +1427,49 @@ function stopErase() { clearTimeout(eraseTimer); erasing = false; }
    지금 모양(2026-12-14): ROW 실 그림만 — 한 사람 = 한 올, 줄마다 방향을 바꾸고 식서에서 반원으로 꺾여 이어짐, 세로실은 양옆 식서 두 가닥,
    글이 끝없이 되풀이되며 아래로 천천히 흐름(rAF, 올 그림은 캔버스 조각으로 한 번 그려 두고 옮겨 붙임). 가운데 로고 + [ 방명록 남기기 ] */
 const COVER = { use: !/[?&]nocover\b/.test(location.search), weftA: 1,   /* 0.7 → 1(작가 2026-12-14 "랜딩 배경의 실 더 진하게") */ em: 0.015, pitch: 4.5, ply: 0.09,   /* em 0.028 → 0.015 · pitch 2.4 → 4.5(작가 2026-12-14 A안 "적용을 해봐"): 실 글자 1080p 30 → 16px, 올 간격은 72px 그대로 → 꺾임 반지름이 실 굵기보다 넉넉해 ROW처럼 매끈히 돎. 아래 글자 배 값들도 같은 px가 되게 맞춤 */ move: "down",   /* pitch 3.4 → 2.4(작가 2026-12-14 "실의 행간을 줄일거야") · move: 짜임 배치는 늘 아래로 */ layout: "tap", colW: 37, minW: 11, breakP: 0.5, stepP: 0.5, stepRun: 3.7, fillP: 0.8, fillGap: 0.56, bits: 0.5, bitMin: 3, bitMax: 14, hole: 1, glass: true, knock: 0.5,   /* glass = 로고·버튼 뒤 유리(작가 2026-12-15 "유리효과를 방명록에도 적용해보자", 영수증 웹과 같게) → 글자 외곽 비킴은 끔, false면 비킴으로 돌아감 */ feather: 0.35,   /* feather = 비킨 자리 가장자리가 흐려지는 폭(기본 글자 배, 1080p 약 5px, 0.7 → 0.35 작가 2026-12-14 "페더 범위를 줄여보자", 작가 2026-12-14 "윤곽을 딱떨어지게하지 말고, 페더값을 줘") */   /* knock = 로고·버튼 글자 외곽에서 띄우는 여백(기본 글자 배, 1080p 약 7px): 그 안에서만 가로실이 안 보임(작가 2026-12-14 영수증 웹 랜딩 "글자 외곽+ 여백 조금만" → "이거 방명록 웹에도 적용해보자") */   /* bits = 빈자리 토막을 남길 비율(0 = 없음, 1 = 빈틈 없이): 1 → 0(작가 2026-12-14 "짧은 선을 없애보자 그냥") → 0.5("아까 가득찬거랑 지금 버전의 중간") */   /* hole = 로고·버튼 둘레로 가로실을 가릴 폭(글자 배, 1080p 16px) */   /* bitMin~bitMax = 빈자리를 메우는 끊긴 실 토막 길이(글자 배, 1080p 48~224px) */   /* fillP = 반원이 옆 구역 빈자리로 늘어날 확률 · fillGap = 늘어난 반원과 다른 실 사이(글자 배) · breakP = 사람이 바뀌는 자리에서 실이 끊길 확률 · stepP = 반원 대신 계단으로 내려갈 확률 · stepRun = 계단 사이 최소 곧은 길이(글자 배) */   /* 짜임 배치(작가 2026-12-14 "패턴제작처럼 사선으로"): layout "tap" = 구역마다 부분 씨실, "row" = 식서~식서 한 올 · colW = 구역 폭 기준(글자 배) · minW = 구역 최소 폭(글자 배) */ steps: 8, rest: 0.8,   /* 쉼 2.5 → 1.5(작가 2026-12-14 "쉬는시간을 1.5초정도로") → 0.8초("0.8초정도로 더 줄여보자"), 한 주기 약 1.3초 · 1080p 평균 약 56px/초 */   /* 한 번 쉬는 사이에 꼭 올 하나(pitch)만큼 내려감: pitch/8씩 8번(1080p 9px) + 쉼 → 쉴 때 올이 늘 같은 높이라 로고 칸 가장자리에 걸치지 않음, 평균 약 24px/초 그대로(작가 2026-12-14 "실이 이동하는 단위와 크기가 안맞아서" · "내려가는 속도도 조절하고") */   /* 느리게(작가 2026-12-14 "실 이동이 너무 빨라. 속도만 늦추자"): 한 번 7.5px·쉼 1초 → 평균 약 24px/초(전 약 81) */ warpGap: 3.5, warpA: 0.6, fineGap: 0.93, fineA: 0.12 };   /* fineGap = 아주 흐린 세로실 간격(글자 배, 1080p 약 15px) · fineA = 그 불투명도 */   // 랜딩 실: em = 글자 크기(화면 높이 배, 1080p 30px) · pitch = 올 간격(글자 배) · ply = 가닥 굵기(글자 배) · steps·rest·pull = 당기는 박자(BEAT.hold마다 글자 pull배씩 steps번 당기고 rest초 쉼)   // weftA 0.3 → 0.45(작가 2026-12-14 "랜딩 그래픽 진하기를 조금만 더 올리고") · warpGap = 연한 세로실 간격(RX 배) · warpA = 연한 세로실 불투명도   // weftA = 실 불투명도(작가 2026-12-14 "배경의 실을 좀 투명도를 높이자") · rowSec = 한 올 간격만큼 흘러가는 시간(초)
+// ---------- 랜딩 시험안(작가 2026-12-15 "지금 영수증 웹보다 임팩트가 적은거같긴한데" → Claude 안 A·B·C·D → "다 해보고 로컬로 띄워서 링크 줘봐") ----------
+// 주소 끝 ?land=글자들 로 켬(없으면 지금 랜딩 그대로). 여러 개를 같이 켤 수 있음(?land=abcd)
+//  a = 쌓임: 천이 화면 아래에서부터 남긴 글 수만큼 차오르고 위는 빈 세로실(천은 내려가지 않음)
+//  b = 크기: 실 글자 2배(1080p 16 → 32px), 올 간격·구역 폭은 같은 비율로
+//  c = 사건: 천 전체가 내려가는 대신 멈춰 있고, 한 사람의 실이 제 길을 따라 처음부터 끝까지 짜여 들어감(북 = 세로 막대), 끝나면 쉬고 다음 사람
+//  d = 대비: 가닥을 굵게(글자 0.09 → 0.15배), 연한 세로실은 더 흐리게
+const LAND = ((location.search.match(/[?&]land=([a-dgmpstw]+)/) || [])[1] || "");
+const LV = { a: LAND.includes("a"), b: LAND.includes("b"), c: LAND.includes("c"), d: LAND.includes("d"), m: LAND.includes("m") || LAND.includes("w"), w: LAND.includes("w"), p: LAND.includes("p") || LAND.includes("t") || LAND.includes("s"), t: LAND.includes("t"), s: LAND.includes("s"), g: LAND.includes("g") };
+//  m = 산(작가 2026-12-15 "처음엔 빈화면이다가, 실이 아래에서 차오르면서 패턴을 이루게 해보자. 한층한층 쌓는 방식 말고, 산모양으로"):
+//      랜딩이 뜰 때마다 빈 세로실에서 시작. 한 사람 = 산 하나 = 실 한 가닥이 아래 올부터 좌우로 오가며 위로 올라가고, 오갈 때마다 양 끝이 안으로 들어와 산 모양
+//      (태피스트리에서 언덕을 먼저 짜고 골짜기를 나중에 메우는 방식). 산은 아무 평평한 자리(낮은 곳일수록 자주)에 얹혀 산 위에 산이 서기도 하고,
+//      골짜기는 뒤에 오는 산이 메움 → 화면 위까지 차면 그대로 멈춤. 글이 길수록 산이 큼. 오래된 글부터 짬
+const LAND_M = { sec: 30, overlap: 0.35, stMin: 1, stMax: 4, k: 4, lenMin: 150, lenMax: 500, minSpan: 3, valley: 1.5, pitch: 3.6 };   // sec = 다 차기까지(초) · overlap = 앞 산이 이만큼 짜이면 다음 산 출발 · st = 한 번 오갈 때 끝이 들어오는 폭(글자 배) · 실 길이 = 글 실 길이 × k(글자 lenMin~lenMax배) · valley = 낮은 자리를 고르는 정도(Claude 값)
+if (LV.b) { const k = 0.5; Object.assign(COVER, { em: 0.03, pitch: 3.2, colW: COVER.colW * k, minW: COVER.minW * k, stepRun: COVER.stepRun * k, fillGap: COVER.fillGap * k, bitMin: COVER.bitMin * k, bitMax: COVER.bitMax * k, fineGap: COVER.fineGap * k }); }
+if (LV.d) Object.assign(COVER, { ply: 0.15, warpA: 0.3, fineA: 0.05 });
+if (LV.m || LV.p) COVER.pitch = LAND_M.pitch;
+//  w = 시간의 결(2026-12-16 작가: 단조롭다·컨셉이 별로 → 방향 '시간의 결' — 천의 밀도가 실제 기록을 따름):
+//      실 한 가닥이 오래된 글부터 식서~식서를 오가며 아래에서 위로 짜임(한 사람 = 한 올, 그 사람 색). 올 사이 = 앞 사람과 남긴 시각 차이:
+//      붐빈 때는 올이 겹쳐 촘촘·진하게, 뜸한 때는 성기게(꺾임 고리가 커짐), gapMin분 넘게 빈 때는 실을 끊고 날실만(brk).
+//      (같은 날 작가 "아무도 안왔을때는 밀도고 뭐고 아무것도 없게돼. 그러면 안돼") → 바탕 실 = 시간: 사람과 상관없이 고른 간격으로 늘 짜여 있고, 방문객 실이 남긴 시각 자리에 그 위로 들어감.
+//      랜딩이 뜰 때마다 sec초 동안 처음부터 짜이고(박자마다), 다 짜이면 그대로 둠. a = 실 불투명도(겹친 만큼 진해짐) (Claude 값)
+const LAND_W = { sec: 24, hours: 8, pitch: 2.6, gapMin: 60, minPass: 1.5, text: "거듭나", color: "#263a80", tone: [0.18, 0.62], a: 0.85 };   // hours = 보여 주는 시간 · pitch = 바탕 실 간격(글자 배) · minPass = 방문객 한 올이 짜이는 최소 시간(분) · text·color·tone = 바탕 실 글자·색(HSL 채도·명도)
+if (LV.w) COVER.weftA = LAND_W.a;
+//  p = 무늬(작가 2026-12-15 "작은 패턴들이 쌓여서, 그게 또 패턴을 만들면 좋겠는데. 랜덤으로 하지 말고, 이후에 화면 끝까지 쌓였으면 아래로 내려가서 비워지게. 방명록입력했을때처럼. 실 크기를 작은채로 유지하고"):
+//      한 사람 = 작은 산(Δ, 위로 좁아짐) 또는 그 사이 골짜기(∇, 위로 넓어짐) 하나. 한 층(band올)은 Δ∇가 번갈아 빈틈없이 맞물리고,
+//      위 층은 반 칸 엇갈려 Δ 위에 ∇, ∇ 위에 Δ → 비탈선이 층마다 꺾여 큰 마름모 격자가 됨(작은 무늬가 쌓여 큰 무늬). 무작위 없음.
+//      짜는 순서 = 가운데부터 바깥으로, 아래 층부터(아래 실이 다 짜인 뒤에 위) → 전체가 큰 산 모양으로 차오름.
+//      화면 끝까지 차면 hold초 멈춘 뒤 방명록 완료 때처럼 박자마다 글자 한 칸씩 아래로 내려가 비워지고, 다음 사람들로 다시 짬
+//  p = Geodeup 모듈(같은 날 작가: "geodeup모듈" — 큰 무늬를 Geodeup 모듈로): 실 가닥 하나하나가 Geodeup 모듈 무늬이고, 그 실이 쌓여 큰 Geodeup 모듈 글자가 됨(작은 Geodeup이 쌓여 큰 Geodeup).
+//      남긴 글의 글자들을 오래된 글부터 차례로, 글자 하나 = 6올 × 모듈 칸(모듈 한 칸 = 올 하나 높이). 한 글자를 그 사람 실 한 가닥이 아래 모듈 줄부터 좌우로 오가며 짜고,
+//      모듈이 찬 칸에서만 실이 보임(빈 칸은 세로실 뒤로 지나감), 글자 양옆에서 반원으로 꺾임. 순서·멈춤·내려감은 아래 t와 같음
+//  t = 마름모(Δ∇): p의 모양만 다름(작은 산·골짜기가 엇갈려 쌓여 큰 마름모 격자)
+const LAND_G = { line: 1, gapMin: 1 };
+//  s = BI 실 띠(같은 날 작가: 그래픽팀 실 그래픽(글자 줄 + 거울상이 가운데 축에서 맞붙은 세로 띠)을 보여 주며 "이런 형태의 일부가 만들어지게 해봐"):
+//      화면 가운데 세로 축. 글자를 90° 돌려 윗변이 축을 향하게 왼쪽에, 오른쪽엔 그 거울상. 글자는 남긴 글(오래된 글부터)이 위→아래로 이어짐.
+//      가로 올 하나가 띠 양쪽 절반을 함께 지나가며 모듈이 찬 칸에서만 보임 → 좌우 대칭. 모듈 한 칸 = 올 rows개(정사각). 아래에서 차오르고 다 차면 내려가 비워짐(p와 같음)
+const LAND_S = { rows: 3, axis: 0.25, gap: 1, pitch: 2.3, hi: [0.9, 0.5], lo: [0.15, 0.32], sq: 0.6 };   // rows = 모듈 한 칸의 올 수 · axis = 두 절반 사이(모듈 배) · gap = 글자 사이(모듈 배) · pitch = 올 간격(글자 배, 1080p 37px)
+//   작가(같은 날): "공중에 띄우는 방식이 아니라, 나머지 실들도 채워야하고, 패턴부분만 명도와 채도를 높게" → 올은 화면 식서~식서를 다 지나가고(꺾임 포함, 글자 사이 올도 짬),
+//   모듈이 찬 칸 = hi [채도, 명도](그 사람 색상 그대로), 나머지 = lo [채도, 명도]. HSL 값 (Claude 값)
+if (LV.s) COVER.pitch = LAND_S.pitch;
+const LAND_P = { band: 4, st: 1.2, span: 3, sec: 30, overlap: 0.3, slope: 1.5, hold: 3 };   // band = 한 층 올 수 · st = 한 올마다 비탈이 옮겨 가는 폭(글자 배) · span = 가장 좁은 자리 실 길이(글자 배) · slope = 큰 산 비탈(가운데에서 멀수록 늦게, 층 높이 몇 배) (Claude 값)   // m: 올을 바짝(글자 4.5 → 3.6배, 1080p 72 → 58px) → 산이 천처럼 촘촘
+const LAND_A = { n0: 100, top: 1 };   // a: 차오르는 높이 = 화면 올 수 × (1 − e^(−글 수/n0)), 맨 위 top올은 늘 비움(Claude 값)
+const LAND_C = { step: 1.5, rest: 2.5 };   // c: 박자(BEAT.hold)마다 글자 step배씩 짜이고, 다 짜이면 rest초 쉼(Claude 값)
 const cover = { el: $("cover"), cv: $("cvCloth"), on: COVER.use, tw: null };
 // 랜딩(작가 2026-12-14 "초반에 랜딩으로 아까 쌓인 실이 표현되게 하자"): 기본으로 켬. 주소 끝에 ?nocover를 붙이면 표지 없는 판
 if (!COVER.use) cover.el.classList.remove("on");
@@ -1421,7 +1483,7 @@ function coverGeo() {
   const vw = innerWidth, vh = innerHeight, g = Math.round(vh * COVER.em), pitch = Math.round(g * COVER.pitch);
   const ext = (ASC + PLY_ROWS[PLY_ROWS.length - 1]) * g + g * 0.1;   // 실 반폭(축 ~ 바깥 가닥)
   // 양옆 흰 여백(화면 끝 ~ 꺾인 실 바깥 끝) = 전(ROW 여백 기준)의 절반(작가 2026-12-14 "양옆 아예 흰 여백을 줄여. 지금의 절반정도로")
-  const gap = Math.round(((2 * FT + MG) / 2 + MG + RX * 0.45 - ext) / 2);
+  const gap = Math.max(LV.b ? Math.round(g * 0.3) : -1e9, Math.round(((2 * FT + MG) / 2 + MG + RX * 0.45 - ext) / 2));
   const xL = gap + ext + pitch / 2, M = xL - pitch / 2;   // 식서 선 = 꺾임 반원의 가운데 반지름 자리(ROW처럼 꺾인 실이 식서 위를 지나감)
   const xR = vw - xL, rm = pitch / 2, Lrow = xR - xL, span = Math.PI * rm;
   const rows = Math.ceil(vh / pitch) + 2, y0 = Math.round(vh / 2 - ((rows - 1) * pitch) / 2);   // 화면 위·아래 밖까지 올을 깔아 길이 화면 밖에서 들어오고 나감
@@ -1462,20 +1524,27 @@ warpLight.src = "assets/thread/warp05.svg";
 // 길(경로)은 제자리 — 맨 위 올 왼→오, 오른쪽 식서에서 반원으로 꺾여 아래 올 오→왼, … 지그재그로 화면 아래까지 한 가닥.
 // 실 무늬(가닥 12개)가 그 길을 따라 끌려감: 새 글이 맨 위에서 들어와 올을 지나고 꺾임을 돌아 아래 올로, 화면 아래로 빠져나감. 글은 entries를 끝없이 되풀이.
 // 한 사람 몫 = 올 하나 + 꺾임 하나 길이(그 사람 실을 되풀이해 채움). 오→왼 올에서는 실이 반원을 돌아 뒤집힌 모양(좌우 반전, 가닥은 위아래 대칭이라 그대로)
-function ribbonOf(p) {                                     // 사람 p의 실 한 몫: 길을 따라가는 방향(x)으로 그린 띠 + 글자 자리
+const toneHex = (hex, sl) => {                           // 그 색의 색상(hue)은 두고 채도·명도만 바꿈 (s: BI 실 띠)
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, gg = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+  let h = 0; if (mx > mn) { const dd = mx - mn; h = mx === r ? ((gg - b) / dd) % 6 : mx === gg ? (b - r) / dd + 2 : (r - gg) / dd + 4; h *= 60; if (h < 0) h += 360; }
+  return `hsl(${h.toFixed(1)} ${sl[0] * 100}% ${sl[1] * 100}%)`;
+};
+function ribbonOf(p, tone) {                                     // 사람 p의 실 한 몫: 길을 따라가는 방향(x)으로 그린 띠 + 글자 자리
   const F = cover.flow, N = F.seq.length, kk = ((p % N) + N) % N;
-  let rb = F.cache.get(kk);
+  const key = tone ? kk + tone : kk;
+  let rb = F.cache.get(key);
   if (rb) return rb;
   const { g, L } = F.geo, d = F.d, i = F.seq[kk], th = threadOf(i), offs = F.offs, ext = F.ext, t = F.t;
   const glyphs = [];
   for (let x = 0, n = 0; x < L; n++) { const P = plyOf(th.cs[n % th.cs.length]); glyphs.push({ x, P }); x += P.a * g; }
   const cv = document.createElement("canvas"); cv.width = Math.ceil(L * d); cv.height = Math.ceil(ext * 2 * d);
   const c = cv.getContext("2d");
-  c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = colorOf(i);
+  const col = tone ? toneHex(colorOf(i), LAND_S[tone]) : colorOf(i);
+  c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = col;
   for (const { x, P } of glyphs) P.rows.forEach((runs, j) => { for (const [u0, u1] of runs) for (const sg of [1, -1]) c.fillRect(x + u0 * g, ext + sg * offs[j] - t / 2, (u1 - u0) * g, t); });
-  rb = { cv, glyphs, color: colorOf(i) };
+  rb = { cv, glyphs, color: col };
   if (F.cache.size > 64) F.cache.clear();
-  F.cache.set(kk, rb);
+  F.cache.set(key, rb);
   return rb;
 }
 // ---------- 짜임 배치 (작가 2026-12-14 "실이 지금은 끝에서 끝까지 있는데, 그러지 말고, 패턴제작처럼 사선으로 짜이기도 하고, 그렇게 해보자") ----------
@@ -1483,7 +1552,7 @@ function ribbonOf(p) {                                     // 사람 p의 실 �
 // 경계가 두 올마다 한 칸씩 옮겨 가며 사선 무늬가 생김. 경계에서 양쪽 실이 번갈아(위 구역은 짝수 사이, 옆 구역은 홀수 사이) 꺾여 지퍼처럼 맞물림.
 // 꺾임은 바깥 식서·구역 경계 모두 12가닥 반원. 경계에서는 양쪽 구역의 반원이 번갈아 들어가 틈을 메움(세로실에 빈틈 없음).
 // 한 사람 = 한 구역의 2~4올(제 구역 안에서 오감, 구역 안 실은 끊김 없이 이어지며 사람마다 색이 바뀜). 천 전체가 위에서 아래로 내려감(작가 2026-12-14 "실이 지금처럼 흐르는게 아니라, 그냥 위에서 아래로 천천히 이동").
-// 배치는 남긴 글 수로 정해짐(한 사람이 더 남기면 무늬가 바뀜)
+// 배치는 고정, 올 묶음마다 사람은 처음 필요할 때 정해 기억(tapWho) → 새 글은 아직 안 보인 맨 아래 묶음부터 = 위에서 들어와 천과 함께 내려감(작가 2026-12-16)
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 function tapLayout(geo, ext, seed) {
   const { g, rm, xL, xR } = geo, R = mulberry(seed);
@@ -1519,6 +1588,30 @@ function coverHole(F) {
   F.hole = rs2.map((a, i) => ({ l: a.left - o.left - p, r: a.right - o.left + p, t: yy[i][0], b: yy[i][1] }));
   return F.hole;
 }
+// 올 묶음(구역 c, 사람 칸 q) → 사람. 한 번 정하면 그대로(글이 늘어도 이미 짜인 천은 안 바뀜).
+// 새로 정할 묶음은 아래(먼저 화면에 들어오는 것)부터: 새 글(fresh)이 있으면 그것부터, 없으면 남긴 글을 오래된 것부터 차례로 돌아가며.
+// 새 글이 생기면(buildCover) 아직 화면에 안 들어온 묶음은 다시 정함 → 새 글이 바로 다음에 위에서 들어옴(작가 2026-12-16 "새로 남기면, 그 글이 추가되면서 천이 아래로 흐르게")
+const tapState = { map: new Map(), ptr: 0, fresh: [], purge: false, key: "" };
+function tapWho(F, lo, hi, kTop) {
+  const S = tapState, T = F.cols, N = F.seq.length, key = [F.vw, F.vh, F.d, F.geo.pitch].join("|");
+  if (S.key !== key) { S.map.clear(); S.key = key; }
+  const pos = F.pos || (F.pos = new Map(F.seq.map((i, k) => [i, k])));
+  if (S.purge) { for (const [k, v] of S.map) if (v.r1 < kTop) S.map.delete(k); S.purge = false; }   // 아직 안 보인 묶음만 다시
+  const need = [];
+  for (let c = 0; c < T.K; c++) {
+    const col = T.cols[c], n = col.len, q0 = Math.floor((lo + col.ph) / n) - 1, q1 = Math.floor((hi + col.ph) / n) + 1;
+    for (let q = q0; q <= q1; q++) { const v = S.map.get(c + "|" + q); if (!v || !pos.has(v.i)) need.push({ c, q, r0: q * n - col.ph, r1: q * n - col.ph + n - 1 }); }
+  }
+  need.sort((a, b) => b.r0 - a.r0 || a.c - b.c);
+  for (const g of need) {
+    let k;
+    while (S.fresh.length && !pos.has(S.fresh[0])) S.fresh.shift();
+    if (S.fresh.length) k = pos.get(S.fresh.shift()); else k = ((S.ptr++ % N) + N) % N;
+    S.map.set(g.c + "|" + g.q, { i: F.seq[k], r0: g.r0, r1: g.r1 });
+  }
+  if (S.map.size > 3000) for (const [k, v] of S.map) if (v.r0 > hi + 40) S.map.delete(k);   // 화면 아래로 멀리 지나간 것
+  return (c, q) => { const v = S.map.get(c + "|" + q); return v && pos.has(v.i) ? pos.get(v.i) : 0; };
+}
 function drawCoverTap() {
   const F = cover.flow, { cv, d, vh, geo } = F, ctx = cv.getContext("2d"), T = F.cols;
   const { g, pitch, rm, y0, L } = geo, ext = F.ext, t = F.t, V = F.y, H = Math.PI / 2;
@@ -1543,11 +1636,11 @@ function drawCoverTap() {
       ctx.beginPath(); if (dir > 0) ctx.arc(cx2, cy, rB, Math.PI - p0, Math.PI - p1, true); else ctx.arc(cx2, cy, rB, p0, p1, false); ctx.stroke();
     }
   };
-  const turn = (rb, s0, kind, e, y, dir) => {
+  const turn = (rb, s0, kind, e, y, dir, len = Math.PI * rm) => {
     const cy = y + rm;
-    if (cy - rm - ext >= vh || cy + rm + ext <= 0) return;
+    if (len <= 0 || cy - rm - ext >= vh || cy + rm + ext <= 0) return;
     ctx.setTransform(d, 0, 0, d, 0, 0); ctx.strokeStyle = rb.color;
-    runs(s0, Math.PI * rm, (o, dn, w) => {
+    runs(s0, len, (o, dn, w) => {
       const xr0 = o, xr1 = o + w;
       for (const { x, P } of rb.glyphs) {
         if (x > xr1 || x + P.a * g < xr0) continue;
@@ -1565,7 +1658,7 @@ function drawCoverTap() {
   ctx.globalAlpha = COVER.weftA; ctx.lineCap = "butt"; ctx.lineWidth = t;
   const m = g * COVER.stepRun, S2 = 2 * rm, R = rm + ext;
   // 1) 구역마다 실 길을 정함(화면 위아래로 몇 올 더). 같은 구역의 한 올에는 실 하나 → byR[c].get(r) = 그 올
-  const lo = k0 - 6, hi = k1 + 6, paths = [];
+  const lo = k0 - 6, hi = k1 + 6, paths = [], who = tapWho(F, lo, hi, k0);
   for (let c = 0; c < T.K; c++) {
     const col = T.cols[c], n = col.len, threads = [], byR = new Map();
     // 경계가 사선으로 움직이면 위아래 이웃 꺾임끼리 틈이 그만큼 좁아짐 → 이웃 꺾임 자리(±1올)까지 보고 가장 안쪽에 맞춤(작가 2026-12-14 "아직 겹치는 부분이 있어. 중심부 꺾이는 부분")
@@ -1574,7 +1667,7 @@ function drawCoverTap() {
     const rowX = (r) => { const ev = even(r), lp = ev ? r - 0.5 : r + 0.5, rp = ev ? r + 0.5 : r - 0.5; return [c === 0 ? geo.xL : bL(lp) + T.gh, c === T.K - 1 ? geo.xR : bR(rp) - T.gh]; };
     const q0 = Math.floor((lo + col.ph) / n) - 1, q1 = Math.floor((hi + col.ph) / n) + 1;
     for (let q = q0; q <= q1; q++) {
-      const r0 = q * n - col.ph, r1 = r0 + n - 1, rb = ribbonOf(col.off - q * 3), rows = [];   // 한 사람 = 그 구역의 n올(위로 갈수록 다음 사람)
+      const r0 = q * n - col.ph, r1 = r0 + n - 1, rb = ribbonOf(who(c, q)), rows = [];   // 한 사람 = 그 구역의 n올(위로 갈수록 다음 사람)
       // 사람이 바뀌는 자리: 절반쯤(COVER.breakP)은 실이 끊김(작가 2026-12-14 "지금은 실들이 너무 위에서 아래까지 다 이어져있어. 중간에 끊기는 것들도 있어야해")
       const brkEnd = tapRand(T.seed, c * 1009 + 3, q) < COVER.breakP, brkStart = tapRand(T.seed, c * 1009 + 3, q - 1) < COVER.breakP;
       const cut0 = brkStart ? 0.15 + 0.6 * tapRand(T.seed, c * 1009 + 1, q) : 0, cut1 = brkEnd ? 0.15 + 0.6 * tapRand(T.seed, c * 1009 + 2, q) : 0;
@@ -1607,7 +1700,7 @@ function drawCoverTap() {
         if (kind === "u") { dir = -dir; const [a, b] = rowX(r + 1); xs = dir > 0 ? a : b; }
         else xs = xe + dir * S2;
       }
-      threads.push({ rb, rows });
+      threads.push({ rb, rows, c, q });
     }
     paths.push({ threads, byR });
   }
@@ -1645,8 +1738,12 @@ function drawCoverTap() {
   // 3) 남은 빈자리는 끊긴 실 토막으로 메움(작가 2026-12-14 "이렇게 되면, 아예 빈틈이 없어야해. 중간중간에 끊기는 선으로라도 틈을 매꿔"):
   //    다 놓은 뒤 올마다 실이 없는 구간(다른 실과 fillGap 띄움)을 찾아, 길이 COVER.bitMin~bitMax(글자 배)의 토막을 같은 틈을 두고 채움. 토막 색·무늬는 자리마다 정해진 사람
   const bits = [];
+  const whoAt = (r, x) => {                                  // 빈자리 토막 색 = 그 자리 구역·사람 칸의 사람(새 글이 화면 곳곳에 흩어져 나오지 않게)
+    let c = 0; while (c < T.K - 1 && x >= T.bounds[c + 1](r)) c++;
+    const col = T.cols[c]; return who(c, Math.floor((r + col.ph) / col.len));
+  };
   if (COVER.bits > 0) {
-  for (let r = k0; r <= k1; r++) {
+  for (let r = Math.max(k0, F.fell ?? -1e9); r <= k1; r++) {
     const used = [];
     paths.forEach(({ byR }) => {
       const a = byR.get(r), b = byR.get(r - 1);
@@ -1669,7 +1766,7 @@ function drawCoverTap() {
         const k = r * 977 + i++, len = Math.min(b0 - a, g * (COVER.bitMin + (COVER.bitMax - COVER.bitMin) * tapRand(T.seed, 41, k)));
         const rest = b0 - a - len;
         const w = rest < g * COVER.bitMin + gap ? b0 - a : len;   // 남는 게 토막 하나보다 짧으면 이 토막을 끝까지
-        if (tapRand(T.seed, 44, k) < COVER.bits) bits.push({ r, a, b: a + w, dir: even(r) ? 1 : -1, rb: ribbonOf(Math.floor(tapRand(T.seed, 42, k) * 1e6)), o: tapRand(T.seed, 43, k) * L });
+        if (tapRand(T.seed, 44, k) < COVER.bits) bits.push({ r, a, b: a + w, dir: even(r) ? 1 : -1, rb: ribbonOf(whoAt(r, (a + a + w) / 2)), o: tapRand(T.seed, 43, k) * L });
         a += w + gap;
       }
     }
@@ -1677,16 +1774,37 @@ function drawCoverTap() {
   }
   for (const { r, a, b, dir, rb, o } of bits) straight(rb, o, dir > 0 ? a : b, dir, b - a, y0 + r * pitch + V);
   // 4) 그리기
-  for (const { threads } of paths) for (const { rb, rows } of threads) {
-    let s = 0;
+  const fell = F.fell ?? -1e9, live = F.live, cand = [];
+  let head = null;
+  for (const { threads } of paths) for (const th of threads) {
+    const { rb, rows, c, q } = th, key = c + ":" + q, lim = live && live.key === key ? live.lim : Infinity;
+    let s = 0, total = 0;
+    for (const { dir, xs, xe, kind } of rows) { total += Math.max(0, dir * (xe - xs)); if (!kind) break; total += Math.PI * rm; }
+    // c: 짤 후보 = 화면 안에 다 들어오고(a면 천 안) 로고 위쪽 끝보다 아래까지 오는 실
+    const rA = rows[0].r, rZ = rows[rows.length - 1].r, yA = y0 + rA * pitch + V, yZ = y0 + rZ * pitch + V;
+    if (rA >= fell && yA - ext > 0 && yZ + ext < vh) cand.push({ key, total, r: rA });
     for (const { r, dir, xs, xe, kind } of rows) {
-      const y = y0 + r * pitch + V, len = dir * (xe - xs);
-      straight(rb, s, xs, dir, len, y);
+      const y = y0 + r * pitch + V, len = dir * (xe - xs), on = r >= fell;
+      if (s >= lim) break;
+      if (on) straight(rb, s, xs, dir, Math.min(len, lim - s), y);
+      if (lim < Infinity && lim >= s && lim < s + Math.max(0, len)) head = { x: xs + dir * (lim - s), y, c: rb.color };
       s += Math.max(0, len);
       if (!kind) break;
-      turn(rb, s, kind, xe, y, dir);
+      if (s >= lim) break;
+      if (on && r + 1 >= fell) turn(rb, s, kind, xe, y, dir, Math.min(Math.PI * rm, lim - s));
+      if (lim < Infinity && lim >= s && lim < s + Math.PI * rm) {
+        const f = (lim - s) / rm, cy = y + rm;
+        if (kind === "u" || f <= H) { const a = dir > 0 ? -H + f : -H - f; head = { x: xe + rm * Math.cos(a), y: cy + rm * Math.sin(a), c: rb.color }; }
+        else { const p = f - H, cx2 = xe + dir * 2 * rm, a = dir > 0 ? Math.PI - p : p; head = { x: cx2 + rm * Math.cos(a), y: cy + rm * Math.sin(a), c: rb.color }; }
+      }
       s += Math.PI * rm;
     }
+    if (live && live.key === key) live.total = total;
+  }
+  F.cand = cand;
+  if (head) {                                              // 북: 짜이는 실 머리의 세로 막대(쓰는 단 커서와 같은 기호)
+    ctx.setTransform(d, 0, 0, d, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = cssVar("--ink") || "#111";
+    ctx.fillRect(Math.round(head.x) - 1, head.y - ext - g * 0.2, 2, 2 * ext + g * 0.4);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
 }
@@ -1726,9 +1844,420 @@ function coverKnock(F) {
   const fg = f.getContext("2d"); fg.filter = `blur(${(fe / 2) * d}px)`; fg.drawImage(c, 0, 0);
   return (F.knock = f);
 }
+// ---------- m: 산 모양으로 차오름 ----------
+function moundLayout(F) {
+  const { g, pitch, xL, xR } = F.geo, vh = F.vh, ext = F.ext, rm = pitch / 2, R = rm + ext, N = F.seq.length;
+  const cw = Math.max(2, g / 2), X0 = xL - R, nc = Math.ceil((xR + R - X0) / cw);
+  const y0 = vh - pitch * 0.35, K = Math.max(1, Math.floor((y0 - ext) / pitch) + 1);
+  const h = new Int16Array(nc), own = new Int32Array(nc).fill(-1), Rn = mulberry(4241 + N * 977), M = [];
+  const cx = (j) => X0 + j * cw;
+  const mark = (lo, hi, k, id, deps) => { for (let j = Math.max(0, Math.floor((lo - X0) / cw)); j <= Math.min(nc - 1, Math.ceil((hi - X0) / cw) - 1); j++) { if (deps && own[j] >= 0) deps.add(own[j]); if (h[j] < k + 1) { h[j] = k + 1; own[j] = id; } } };
+  for (let guard = 0; guard < 4000; guard++) {
+    const runs = [];
+    let hmin = 1e9;
+    for (let j = 0; j < nc;) { let e = j; while (e + 1 < nc && h[e + 1] === h[j]) e++; if (h[j] < K) { runs.push([j, e, h[j]]); hmin = Math.min(hmin, h[j]); } j = e + 1; }
+    if (!runs.length) break;
+    let tw = 0; const ws = runs.map(([j, e, hr]) => { const w = (e - j + 1) * Math.exp(-(hr - hmin) / LAND_M.valley); tw += w; return w; });
+    let u = Rn() * tw, ri = 0; while (u > ws[ri] && ri < runs.length - 1) { u -= ws[ri]; ri++; }
+    const [j, e, hr] = runs[ri], avail = (e - j + 1) * cw;
+    const fillUp = () => { const nb = Math.min(j > 0 ? h[j - 1] : K, e < nc - 1 ? h[e + 1] : K); const to = Math.max(hr + 1, nb); for (let q = j; q <= e; q++) h[q] = to; };
+    if (avail < 2 * R + g * LAND_M.minSpan) { fillUp(); continue; }     // 산이 못 설 만큼 좁은 골짜기는 그 높이까지 비워 둔 채 올림
+    const id = M.length, p = id % N, th = threadOf(F.seq[p]);
+    const tl = th.cs.reduce((a, ch) => a + plyOf(ch).a, 0) * g;
+    const budget = Math.max(g * LAND_M.lenMin, Math.min(g * LAND_M.lenMax, tl * LAND_M.k));
+    const stl = g * (LAND_M.stMin + (LAND_M.stMax - LAND_M.stMin) * Rn()), str = g * (LAND_M.stMin + (LAND_M.stMax - LAND_M.stMin) * Rn());
+    const W = Math.max(g * 6, Math.min(avail - 2 * R, Math.sqrt((stl + str) * budget)));
+    const a = cx(j) + R + Rn() * (avail - 2 * R - W), b = a + W;
+    const rows = [];
+    let len = 0;
+    for (let i = 0; ; i++) {
+      const k = hr + i; if (k >= K) break;
+      const ai = a + stl * Math.floor((i + 1) / 2), bi = b - str * Math.floor(i / 2);
+      if (bi - ai < g * LAND_M.minSpan) break;
+      if (i > 0 && len >= budget && i % 2 === 0) break;
+      rows.push({ k, a: ai, b: bi, dir: i % 2 ? -1 : 1, y: y0 - k * pitch });
+      len += bi - ai;
+    }
+    if (!rows.length) { fillUp(); continue; }
+    len += (rows.length - 1) * Math.PI * rm;
+    const deps = new Set();
+    rows.forEach((r, i) => {
+      const nx = i + 1 < rows.length, rArc = (i % 2 === 0 && nx) || (i % 2 === 1), lArc = (i % 2 === 1 && nx) || (i % 2 === 0 && i > 0);
+      mark(r.a - (lArc ? R : 0), r.b + (rArc ? R : 0), r.k, id, i === 0 ? deps : null);
+    });
+    M.push({ p, rows, len, deps: [...deps], rb: null });
+  }
+  // 시간표: 산 i는 앞 산이 overlap만큼 짜인 뒤, 그리고 밑에 깔린 산이 다 짜인 뒤에 출발. 길이 단위로 잰 뒤 다 차는 데 LAND_M.sec초가 되게
+  let t = 0;
+  M.forEach((m, i) => {
+    const prev = i ? M[i - 1] : null;
+    m.t0 = Math.max(prev ? prev.t0 + prev.len * LAND_M.overlap : 0, ...m.deps.map((d) => M[d].t0 + M[d].len));
+    m.t1 = m.t0 + m.len; t = Math.max(t, m.t1);
+  });
+  return { M, T: t || 1, v: (t || 1) / LAND_M.sec, done: null, doneN: 0, fin: new Uint8Array(M.length), mk: -1 };
+}
+function triLayout(F, cycle) {
+  const { g, pitch, xL, xR } = F.geo, vw = F.vw, vh = F.vh, ext = F.ext, rm = pitch / 2, R = rm + ext, N = F.seq.length;
+  const gh = Math.sqrt(Math.max(0, R * R - rm * rm)) + g * 0.1, H = LAND_P.band, st = g * LAND_P.st;
+  const w0 = 2 * gh + 6 * st + g * LAND_P.span, P = 2 * w0 + 2 * st * (H - 1);
+  const y0 = vh - pitch * 0.35, K = Math.max(1, Math.floor((y0 - ext) / pitch) + 1), nb = Math.ceil(K / H);
+  const zones = [];
+  for (let b = 0; b < nb; b++) {
+    const off = vw / 2 + (b % 2 ? P / 2 : 0), n0 = Math.floor((xL - off) / P) - 1, n1 = Math.ceil((xR - off) / P) + 1;
+    for (let n = n0; n <= n1; n++) for (const up of [true, false]) {   // up = Δ(가운데 off + nP), 아니면 ∇(그 오른쪽 반 칸)
+      const c = off + n * P + (up ? 0 : P / 2);
+      const wd = (kk) => { kk = Math.max(0, Math.min(H - 1, kk)); return up ? w0 + 2 * st * (H - 1 - kk) : w0 + 2 * st * kk; };
+      const Lb = (kk) => c - wd(kk) / 2, Rb = (kk) => c + wd(kk) / 2;
+      const lo = (i0, i1) => Math.max(...[i0 - 1, i0, i1, i1 + 1].map(Lb)), hi = (i0, i1) => Math.min(...[i0 - 1, i0, i1, i1 + 1].map(Rb));
+      const rows = [];
+      for (let i = 0; i < H; i++) {
+        const k = b * H + i; if (k >= K) break;
+        const rp = i % 2 === 0 ? [i, i + 1] : [i - 1, i], lp = i % 2 === 1 ? [i, i + 1] : [i - 1, i];   // 오른쪽 꺾임은 (짝, 홀) 올, 왼쪽은 (홀, 짝) 올이 나눠 씀
+        let a = i === 0 || (i === H - 1 && i % 2 === 1 && H % 2 === 0 && false) ? Math.max(Lb(i), Lb(i + 1)) + gh : lo(...lp) + gh;
+        let bb = hi(...rp) + 0 - gh;
+        a = Math.max(a, xL); bb = Math.min(bb, xR);
+        if (bb - a < g * 1.5) break;
+        rows.push({ k, a, b: bb, dir: i % 2 ? -1 : 1, y: y0 - k * pitch });
+      }
+      // 꺾임 자리가 맞게: 오른쪽 꺾임 짝(i, i+1)은 같은 오른쪽 끝, 왼쪽 꺾임 짝은 같은 왼쪽 끝
+      for (let i = 0; i + 1 < rows.length; i++) { if (i % 2 === 0) rows[i].b = rows[i + 1].b = Math.min(rows[i].b, rows[i + 1].b); else rows[i].a = rows[i + 1].a = Math.max(rows[i].a, rows[i + 1].a); }
+      if (!rows.length || rows.some((r) => r.b - r.a < g)) continue;
+      const len = rows.reduce((t, r) => t + r.b - r.a, 0) + (rows.length - 1) * Math.PI * rm;
+      zones.push({ b, c, rows, len, x0: Math.min(...rows.map((r) => r.a)) - R, x1: Math.max(...rows.map((r) => r.b)) + R });
+    }
+  }
+  // 순서: 아래 층부터, 같은 층은 가운데에서 가까운 것부터. 위 층 실은 밑에 겹치는 아래 층 실이 다 짜인 뒤에 출발
+  const pri = (z) => z.b * P * LAND_P.slope + Math.abs(z.c - vw / 2);
+  zones.sort((u, v) => pri(u) - pri(v));
+  const M = zones.map((z, id) => ({ p: ((cycle * zones.length + id) % N + N) % N, rows: z.rows, len: z.len, b: z.b, x0: z.x0, x1: z.x1, rb: null }));
+  let T = 0;
+  M.forEach((m, i) => {
+    const prev = i ? M[i - 1] : null;
+    let t0 = prev ? prev.t0 + prev.len * LAND_P.overlap : 0;
+    for (const q of M.slice(0, i)) if (q.b === m.b - 1 && q.x1 > m.x0 && q.x0 < m.x1) t0 = Math.max(t0, q.t1);
+    m.t0 = t0; m.t1 = t0 + m.len; T = Math.max(T, m.t1);
+  });
+  return { M, T: T || 1, v: (T || 1) / LAND_P.sec, done: null, fin: new Uint8Array(M.length) };
+}
+// Geodeup 글자 하나의 모듈 칸(6줄 × 글자 폭만큼): 모듈 가운데 둘레에 획이 있으면 찬 칸
+const modOf = (() => {
+  const E = 120, c = document.createElement("canvas"), m = new Map(), XS = [0.0875, 0.2475, 0.4075, 0.5875, 0.7475, 0.9075];
+  c.width = E * 1.6; c.height = E * 2;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  return (ch) => {
+    if (m.has(ch)) return m.get(ch);
+    const a = adv(ch, E) / E, base = E;
+    x.clearRect(0, 0, c.width, c.height); x.font = `${E}px "Geodeup2"`; x.fillStyle = "#000"; x.fillText(ch, 0, base);
+    const cols = XS.filter((v) => v < a - 0.02);
+    const xs = cols;
+    const on = PLY_ROWS.map((cy) => cols.map((cx) => { const d = x.getImageData(Math.round((cx - 0.04) * E), Math.round(base + (cy - 0.04) * E), Math.round(0.08 * E), Math.round(0.08 * E)).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) return true; return false; }));
+    const out = { n: cols.length, on, xs, a };
+    m.set(ch, out);
+    return out;
+  };
+})();
+function glyphLayout(F, start) {
+  const { g, pitch, xL, xR } = F.geo, vw = F.vw, vh = F.vh, ext = F.ext, rm = pitch / 2, R = rm + ext, N = F.seq.length;
+  const mw = pitch, em = mw / 0.16;   // 모듈 한 칸 = 올 하나 높이, 글자 크기는 Geodeup 모듈 간격(0.16em)에서(글자 사이도 Geodeup 자간 그대로)
+  const y0 = vh - pitch * 0.35, K = Math.max(1, Math.floor((y0 - ext) / pitch) + 1), lh = 6 + LAND_G.line;
+  // 글자 줄기: 오래된 글부터 그 사람 실 글자(띄어쓰기·실에 없는 글자는 빠짐)를 차례로, 끝나면 처음부터
+  const stream = [];
+  F.seq.forEach((i, kk) => threadOf(i).cs.forEach((ch) => stream.push({ p: kk, ch })));
+  if (!stream.length) return { M: [], T: 1, v: 1, done: null, fin: new Uint8Array(0), used: 0 };
+  let pos = start, used = 0;
+  const M = [];
+  for (let line = 0; line * lh < K; line++) {
+    const kb = line * lh, items = [];
+    let w = 0;
+    for (;;) {
+      const it = stream[pos % stream.length], md = modOf(it.ch), gw = md.a * em;
+      if (!md.n) { pos++; used++; continue; }
+      if (w + gw > xR - xL + 0.18 * em) break;
+      w += gw; items.push({ ...it, md, gw }); pos++; used++;
+      if (items.length > 400) break;
+    }
+    let x = vw / 2 - (w - 0.18 * em) / 2 - 0.0875 * em + mw / 2;   // 글자들의 잉크 폭을 화면 가운데에
+    for (const it of items) {
+      const rows = [], cxs = it.md.xs.map((v) => x + v * em), A = cxs[0] - mw / 2, B = cxs[cxs.length - 1] + mw / 2;
+      for (let i = 0; i < 6; i++) {                       // 아래 모듈 줄(6번째)부터 짬
+        const k = kb + i; if (k >= K) break;
+        const r = 5 - i, spans = [];
+        it.md.on[r].forEach((v, j) => { if (!v) return; const a = cxs[j] - mw / 2, b2 = cxs[j] + mw / 2; if (spans.length && b2 - mw - spans[spans.length - 1][1] < mw * 0.2) spans[spans.length - 1][1] = b2; else spans.push([a, b2]); });
+        rows.push({ k, a: A, b: B, dir: i % 2 ? -1 : 1, y: y0 - k * pitch, spans, r });
+      }
+      // 꺾임은 그 쪽 끝 모듈이 찬 줄에서만 보임(빈 끝에서는 실이 세로실 뒤에서 돎)
+      rows.forEach((row, i) => { const nx = rows[i + 1]; if (!nx) return; const side = row.dir > 0 ? it.md.n - 1 : 0; row.turnVis = it.md.on[row.r][side] && it.md.on[nx.r][side]; });
+      if (rows.length) M.push({ p: it.p, rows, len: rows.reduce((t, r) => t + r.b - r.a, 0) + (rows.length - 1) * Math.PI * rm, b: line, c: (A + B) / 2, x0: A - R, x1: B + R, rb: null });
+      x += it.gw;
+    }
+  }
+  // 순서: 아래 줄부터, 같은 줄은 가운데에서 가까운 글자부터. 위 줄 글자는 밑에 겹치는 글자가 다 짜인 뒤에 출발
+  const P = (xR - xL) / 6, pri = (z) => z.b * P * LAND_P.slope + Math.abs(z.c - vw / 2);
+  M.sort((u, v) => pri(u) - pri(v));
+  let T = 0;
+  M.forEach((m, i) => {
+    const prev = i ? M[i - 1] : null;
+    let t0 = prev ? prev.t0 + prev.len * LAND_P.overlap : 0;
+    for (const q of M.slice(0, i)) if (q.b === m.b - 1 && q.x1 > m.x0 && q.x0 < m.x1) t0 = Math.max(t0, q.t1);
+    m.t0 = t0; m.t1 = t0 + m.len; T = Math.max(T, m.t1);
+  });
+  return { M, T: T || 1, v: (T || 1) / LAND_P.sec, done: null, fin: new Uint8Array(M.length), used };
+}
+function stripLayout(F, start) {
+  // 작가(같은 날): "한번에 끝에서 끝까지 이동하게 하지 말고, 패턴은 패턴대로 만들어지게하고, 웬만하면 실을 이어. 나머지는 나머지대로 따로 엮이게"
+  // → 한 올을 무늬 칸(hi)과 나머지(lo) 토막으로 나누고, 토막마다 따로 지나감(태피스트리의 부분 씨실). 위 올에 같은 쪽 끝이 같은 자리인 같은 종류 토막이 있으면
+  //   그 끝에서 꺾어 이어지고(실 하나가 제 구역 안에서 오감), 끝이 어긋나면 끊고 새 실. 안쪽 경계의 꺾임은 납작하게(LAND_S.sq) 눌러 이웃 구역을 덜 침범.
+  //   모든 실이 올마다 같은 박자로 함께 한 올씩 올라감(북 여러 개).
+  const { g, pitch } = F.geo, vw = F.vw, vh = F.vh, ext = F.ext, rm = pitch / 2;
+  const mr = LAND_S.rows, mw = pitch * mr, ax = vw / 2, gc = mw * LAND_S.axis / 2, A = F.geo.xL, B = F.geo.xR;
+  const ins = (rm + ext) * LAND_S.sq + g * 0.25;           // 안쪽 경계에서 곧은 실이 멈추는 자리(꺾임이 들어갈 몫)
+  const y0 = vh - pitch * 0.35, K = Math.max(1, Math.floor((y0 - ext) / pitch) + 1);
+  const stream = [];
+  F.seq.forEach((i, kk) => threadOf(i).cs.forEach((ch) => stream.push({ p: kk, ch })));
+  if (!stream.length) return { M: [], T: 1, v: 1, done: null, fin: new Uint8Array(0), used: 0 };
+  let pos = start, used = 0, k = 0;
+  const R = [];                                            // 올마다 { p, spans }
+  while (k < K && used < 400) {
+    const it = stream[pos % stream.length], md = modOf(it.ch); pos++; used++;
+    if (!md.n) continue;
+    for (let cc = md.n - 1; cc >= 0 && k < K; cc--) {       // 글자 열(읽는 순서 왼→오)이 화면 위→아래 → 아래 열부터
+      const spans = [];
+      const add = (a, b2) => { if (spans.length && Math.abs(spans[spans.length - 1][1] - a) < 1e-6) spans[spans.length - 1][1] = b2; else spans.push([a, b2]); };
+      for (let r = 5; r >= 0; r--) if (md.on[r][cc]) add(ax - gc - (r + 1) * mw, ax - gc - r * mw);   // 왼쪽 절반: 글자 윗줄(r=0)이 축 쪽
+      for (let r = 0; r < 6; r++) if (md.on[r][cc]) add(ax + gc + r * mw, ax + gc + (r + 1) * mw);     // 오른쪽 절반 = 거울상
+      for (let q = 0; q < mr && k < K; q++, k++) R.push({ p: it.p, spans });
+    }
+    for (let q = Math.round(LAND_S.gap * mr); q > 0 && k < K; q--, k++) R.push({ p: it.p, spans: [] });   // 글자 사이 올(무늬 없음)
+  }
+  // 올마다 토막: 무늬(hi)와 그 나머지(lo)
+  const segs = R.map((row, kk) => {
+    const out = []; let x = A;
+    for (const [a, b2] of row.spans) { if (a > x + 1e-6) out.push({ x0: x, x1: a, tone: "lo" }); out.push({ x0: a, x1: b2, tone: "hi" }); x = b2; }
+    if (B > x + 1e-6) out.push({ x0: x, x1: B, tone: "lo" });
+    out.forEach((sg) => { sg.k = kk; sg.p = row.p; });
+    return out.filter((sg) => sg.x0 <= A + 1e-6 || sg.x1 >= B - 1e-6 || sg.x1 - sg.x0 >= 2 * ins + g * 2);   // 꺾임 둘이 들어갈 폭이 안 되는 좁은 틈(가운데 축 등)은 비워 둠 = 세로실만
+  });
+  // 이어 짜기: 올 k(방향 d)의 나가는 끝과 같은 자리에 같은 쪽 끝이 있는 위 올 같은 종류 토막이면 꺾어서 이음
+  const M = [], hash = (a) => { a = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b); a ^= a >>> 13; return ((a >>> 0) % 997) / 997; };
+  segs.forEach((row, kk) => row.forEach((sg) => {
+    if (sg.used) return;
+    const rows = [];
+    let cur = sg, kc = kk;
+    while (cur) {
+      cur.used = true;
+      const dir = kc % 2 ? -1 : 1;
+      const a = cur.x0 <= A + 1e-6 ? A : cur.x0 + ins, b2 = cur.x1 >= B - 1e-6 ? B : cur.x1 - ins;
+      const row2 = { k: kc, a, b: Math.max(a + g * 0.5, b2), dir, y: y0 - kc * pitch, sq: 1 };
+      rows.push(row2);
+      const e = dir > 0 ? cur.x1 : cur.x0, up = segs[kc + 1];
+      const nx = up && up.find((u) => !u.used && u.tone === cur.tone && Math.abs((dir > 0 ? u.x1 : u.x0) - e) < 1e-6);
+      if (nx) row2.sq = (e <= A + 1e-6 || e >= B - 1e-6) ? 1 : LAND_S.sq;   // 식서는 둥근 반원, 안쪽 경계는 납작하게
+      cur = nx; kc++;
+    }
+    const len = rows.reduce((t, r) => t + r.b - r.a, 0) + (rows.length - 1) * Math.PI * rm;
+    M.push({ p: sg.p, tone: sg.tone, rows, len, t0: kk, t1: kk + rows.length, o0: hash(M.length * 131 + kk) * F.geo.L, rb: null });
+  }));
+  M.forEach((m) => { m.rate = m.len / (m.t1 - m.t0); });
+  return { M, T: K, v: K / LAND_P.sec, done: null, fin: new Uint8Array(M.length), used };
+}
+function groundRibbon(F) {                                // w 바탕 실: 전시 이름(LAND_W.text)을 같은 방식(글자 + 축 기준 반전본)으로
+  let rb = F.cache.get("ground");
+  if (rb) return rb;
+  const { g, L } = F.geo, d = F.d, offs = F.offs, ext = F.ext, t = F.t, cs = [...LAND_W.text].filter(isThread), glyphs = [];
+  for (let x = 0, n = 0; x < L; n++) { const P = plyOf(cs[n % cs.length]); glyphs.push({ x, P }); x += P.a * g; }
+  const cv = document.createElement("canvas"); cv.width = Math.ceil(L * d); cv.height = Math.ceil(ext * 2 * d);
+  const c = cv.getContext("2d"), col = toneHex(LAND_W.color, LAND_W.tone);
+  c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = col;
+  for (const { x, P } of glyphs) P.rows.forEach((runs, j) => { for (const [u0, u1] of runs) for (const sg of [1, -1]) c.fillRect(x + u0 * g, ext + sg * offs[j] - t / 2, (u1 - u0) * g, t); });
+  rb = { cv, glyphs, color: col };
+  F.cache.set("ground", rb);
+  return rb;
+}
+function wLayout(F) {
+  // 세로 = 시간: 화면 위 끝 = 지금, 아래 끝 = hours시간 전. 바탕 실(시간)은 방문객과 상관없이 고른 간격으로 늘 짜여 있고,
+  // 방문객 실은 남긴 시각 자리에 그 위로 들어감(같은 시간대에 몰리면 겹쳐 진해짐). 아무도 안 온 시간 = 바탕 실만.
+  const { g, xL, xR, rm } = F.geo, vh = F.vh, ext = F.ext, N = F.seq.length, W = LAND_W, Lrow = xR - xL;
+  const at = F.seq.map((i) => entries[i].at || 0);
+  const now = DEMO !== null && N ? Math.max(...at) + 10 * 60000 : Date.now(), span = W.hours * 3600000, t0w = now - span;
+  const yBot = vh - ext - g * 0.5, yTop = ext + g * 0.5, yOf = (tm) => yBot - ((tm - t0w) / span) * (yBot - yTop);
+  const M = [], mn = (tm) => (tm - t0w) / 60000;            // 진행은 분 단위(아래 = 처음)
+  const push = (m) => { m.rate = m.len / Math.max(1e-3, m.t1 - m.t0); M.push(m); };
+  // 바탕 실: 화면 높이를 글자 W.pitch배 간격으로 나눈 올들, 한 가닥이 오가며 이어짐
+  const nG = Math.max(2, Math.round((yBot - yTop) / (g * W.pitch))), dG = span / nG;
+  let o = 0;
+  for (let k = 0; k <= nG; k++) {
+    const tm = t0w + k * dG, y = yOf(tm), tail = k < nG, tr = Math.max(0.5, (y - yOf(tm + dG)) / 2);
+    const row = { k, a: xL, b: xR, dir: k % 2 ? -1 : 1, y, tr, sq: Math.min(1, rm / tr) };
+    const len = Lrow + (tail ? Math.PI * tr : 0);
+    push({ ground: true, layer: 0, p: 0, rows: [row], tail, len, t0: mn(tm), t1: mn(tm + dG), o0: o, rb: null });
+    o += len;
+  }
+  // 방문객 실: 창 안에 남긴 글만. 이어진 글끼리는 한 가닥(꺾임 고리 = 다음 사람까지 걸린 시간), gapMin분 넘게 비면 끊음
+  const ks = at.map((_, k) => k).filter((k) => at[k] >= t0w && at[k] <= now);
+  o = 0;
+  ks.forEach((k, j) => {
+    const nx = ks[j + 1], tail = nx != null && (at[nx] - at[k]) / 60000 <= W.gapMin, y = yOf(at[k]);
+    const tr = tail ? Math.max(0.5, (y - yOf(at[nx])) / 2) : 0.5;
+    const row = { k, a: xL, b: xR, dir: j % 2 ? -1 : 1, y, tr, sq: Math.min(1, rm / tr) };
+    const len = Lrow + (tail ? Math.PI * tr : 0), t1 = tail ? mn(at[nx]) : mn(at[k]) + dG / 60000;
+    push({ layer: 1, p: k, rows: [row], tail, len, t0: mn(at[k]), t1: Math.max(t1, mn(at[k]) + W.minPass), o0: o, rb: null });
+    o += len;
+  });
+  const T = W.hours * 60;
+  return { M, T, v: T / W.sec, done: null, fin: new Uint8Array(M.length), used: N };
+}
+function drawMound(ctx, F, m, lim) {
+  const { g, pitch } = F.geo, d = F.d, ext = F.ext, rm = pitch / 2, H = Math.PI / 2, L = F.geo.L;
+  const rb = m.ground ? groundRibbon(F) : m.tone ? ribbonOf(m.p, m.tone) : (m.rb || (m.rb = ribbonOf(m.p))), S0 = m.o0 || 0;   // s: 실마다 제 색조(hi/lo)
+  const runs = (o, len, fn) => { let a2 = ((o % L) + L) % L, dn = 0; while (dn < len - 1e-6) { const w = Math.min(len - dn, L - a2); fn(a2, dn, w); dn += w; a2 = 0; } };
+  let s = 0, head = null;
+  ctx.globalAlpha = COVER.weftA; ctx.lineCap = "butt"; ctx.lineWidth = F.t;
+  m.rows.forEach((r, i) => {
+    if (s >= lim) return;
+    const len = r.b - r.a, xs = r.dir > 0 ? r.a : r.b, dl = Math.min(len, lim - s);
+    // spans가 있으면(p: 모듈이 찬 칸) 그 구간에서만 실이 보임 — 실은 끊기지 않고 지나가므로 무늬 자리(s)는 그대로 이어짐
+    for (const [xa, xb] of r.spans || [[r.a, r.b]]) {
+      const u0 = Math.max(0, r.dir > 0 ? xa - xs : xs - xb), u1 = Math.min(dl, r.dir > 0 ? xb - xs : xs - xa);
+      if (u1 <= u0) continue;
+      runs(S0 + s + u0, u1 - u0, (o, dn, w) => {
+        ctx.setTransform(r.dir * d, 0, 0, d, (xs + r.dir * (u0 + dn)) * d, (r.y - ext) * d);
+        ctx.drawImage(rb.cv, o * d, 0, Math.min(w * d, rb.cv.width - o * d), rb.cv.height, 0, 0, w, ext * 2);
+      });
+    }
+    if (lim < s + len) head = [xs + r.dir * (lim - s), r.y];
+    s += len;
+    if ((i + 1 >= m.rows.length && !m.tail) || s >= lim) return;
+    // 꺾임: 이 올 끝에서 반원으로 위 올로(오른쪽 끝 = 오른쪽으로 돎, 왼쪽 끝 = 왼쪽으로)
+    const tr = r.tr || rm;                                  // w: 꺾임 세로 반지름이 올마다 다름
+    const e = r.dir > 0 ? r.b : r.a, cy = r.y - tr, al = Math.min(Math.PI * tr, lim - s), ang = (f) => r.dir > 0 ? H - f : H + f;
+    ctx.setTransform(d, 0, 0, d, 0, 0); ctx.strokeStyle = rb.color;
+    const sq = r.sq || 1;                                  // 납작한 꺾임(가로로 눌린 반타원)
+    if (r.turnVis !== false) runs(S0 + s, al, (o, dn, w) => {
+      for (const { x, P } of rb.glyphs) {
+        if (x > o + w || x + P.a * g < o) continue;
+        P.rows.forEach((rr6, j) => {
+          for (const [v0, v1] of rr6) {
+            const a0 = Math.max(o, x + v0 * g), a1 = Math.min(o + w, x + v1 * g);
+            if (a1 <= a0) continue;
+            const f0 = (dn + a0 - o) / tr, f1 = (dn + a1 - o) / tr;
+            for (const sg of [1, -1]) {
+              const rr = tr + sg * F.offs[j];
+              if (rr <= F.t) continue;
+              ctx.beginPath(); if (sq === 1) ctx.arc(e, cy, rr, ang(f0), ang(f1), r.dir > 0); else ctx.ellipse(e, cy, rr * sq, rr, 0, ang(f0), ang(f1), r.dir > 0); ctx.stroke();
+            }
+          }
+        });
+      }
+    });
+    if (lim < s + Math.PI * tr && r.turnVis !== false) { const a2 = ang((lim - s) / tr); head = [e + tr * sq * Math.cos(a2), cy + tr * Math.sin(a2)]; }
+    s += Math.PI * tr;
+  });
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  return head;
+}
+function drawCoverMound(F) {
+  const ctx = F.cv.getContext("2d"), Q = F.mound || (F.mound = LV.w ? wLayout(F) : LV.s ? stripLayout(F, F.mPos || 0) : LV.t ? triLayout(F, F.mCycle || 0) : LV.p ? glyphLayout(F, F.mPos || 0) : moundLayout(F)), t = (F.mT || 0) * Q.v;
+  if (LV.p && F.mDrop != null) {                         // p: 다 찬 천이 아래로 내려가 비워짐(방명록 완료 때 옆 실처럼 박자마다 한 칸씩)
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, F.cv.width, F.cv.height);
+    if (F.warps) ctx.drawImage(F.warps, 0, 0);
+    if (Q.done) ctx.drawImage(Q.done, 0, Math.round(F.mDrop * F.d));
+    return;
+  }
+  const mk = () => { const c = document.createElement("canvas"); c.width = F.cv.width; c.height = F.cv.height; return c; };
+  if (!Q.done) Q.done = mk();
+  if (!Q.done1) Q.done1 = mk();                          // 층 1(w 방문객 실)은 바탕 위에 따로 — 짜인 순서와 상관없이 늘 위
+  const dl = (m) => (m.layer ? Q.done1 : Q.done).getContext("2d");
+  Q.M.forEach((m, i) => { if (!Q.fin[i] && t >= m.t1) { drawMound(dl(m), F, m, Infinity); Q.fin[i] = 1; } });   // 다 짜인 산은 한 번만 그려 둠
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, F.cv.width, F.cv.height);
+  if (F.warps) ctx.drawImage(F.warps, 0, 0);
+  const heads = [];
+  for (const L of [0, 1]) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(L ? Q.done1 : Q.done, 0, 0);
+    Q.M.forEach((m, i) => { if ((m.layer || 0) === L && !Q.fin[i] && t >= m.t0) { const hd = drawMound(ctx, F, m, (t - m.t0) * (m.rate || 1)); if (hd) heads.push(hd); } });
+  }
+  ctx.setTransform(F.d, 0, 0, F.d, 0, 0); ctx.fillStyle = cssVar("--ink") || "#111";   // 북 = 짜이는 실 머리의 세로 막대
+  for (const [x, y] of heads) ctx.fillRect(Math.round(x) - 1, y - F.ext - F.geo.g * 0.2, 2, 2 * F.ext + F.geo.g * 0.4);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  F.mFull = t >= Q.T;
+}
+function moundReset(F) { if (!F) return; F.mT = 0; F.mK = -1; F.mFull = false; F.mDrop = null; if (LV.w) F.mound = null; if (F.mound) { F.mound.done = null; F.mound.done1 = null; F.mound.fin.fill(0); } F.dirty = true; }   // w: 뜰 때마다 '지금'에 맞춰 다시 놓음
+// g = GRID 그림을 랜딩에(작가 2026-12-16 "방명록도, grid에 있는 그래픽을 랜딩에 넣어보자" → "grid에서 이름은 빼자"
+//  → "실 크기를 키우고, 일단, 아무것도 안적혀있어도, 배경은 차있게 할거야. 그리고, 애니메이션 일단 없애자"
+//  → "여백에 실을 넣자는게 아니라, 아래에서위까지 방명록이 전부 존재하게"
+//  → "방명록의 위아래를 실 크기 딱 맞게할거고, 입력되면서 아래로 한칸씩 이동하는 애니메이션 재생되게"):
+// GRID 줄(Geodeup 실 + 평직 교차, 이름표 없음)을 약 scale배로 키워 화면 맨 위 줄부터 맨 아래 줄까지 줄마다 후기 하나.
+// 줄 수는 정수, 줄 높이 × 줄 수 = 화면 높이(위아래에 잘린 줄 없음) → 배율은 그에 맞춰 조금 바뀜.
+// 위가 가장 최근, 아래로 갈수록 옛 글. 글이 줄 수보다 적으면 가장 최근부터 다시 되풀이. 바탕 실은 없음(여백은 날실만).
+// 가로 자리 = GRID처럼 시간: 화면에 놓인 글들의 시간(GRID 날실 칸)을 화면 폭 x0~x1에 맞춰 줄임 → 몰린 때는 세로로 쌓이고 빈 때는 옆으로 건너뜀(계단)
+// 움직임(작가 2026-12-16 "애니메이션 재생이 안되는데. 글을 쓰지 않아도, 계속 이미 썼던 글들이 반복해서 위로 쌓이게 할거야"):
+// rest초 쉬고 → 모든 줄이 박자(BEAT.hold)마다 끊어 한 줄 내려가고(맨 아래 줄은 화면 밖으로) → 빈 맨 위 줄에 다음 글 실이 왼쪽부터 짜임 → 되풀이.
+// 다음 글 = 가장 최근 다음엔 가장 오래된 글부터 다시(남긴 글 전체를 끝없이 돌며 위로 쌓음). 새 글이 생긴 뒤 랜딩이 뜨면 그 새 글이 맨 먼저 짜임
+// 가로 자리 = 시간: 줄마다 앞 줄과의 시간 차(GRID 날실 칸)만큼 오른쪽으로, 화면 폭 x0~x1을 넘으면 왼쪽으로 돌아옴. 한 화면(줄 수)에 평균 한 번 가로지르게 줄임
+const LAND_GR = { scale: 2.25,   /* 2 → 1.5(작가 2026-12-16 "랜딩에서 실 크기 줄여보자") → × 1.5 = 2.25("맞춰서 방명록 가로방향 실도 키울거야": 세로실 배수 warps.k와 같이) */ x0: 0.04, x1: 0.58, rest: 1.2, down: 8, weave: 12, alpha: [0.45, 0.85], warps: { gap: 125 / 1080, fineDiv: 8, a: 0.6, fineA: 0.12, k: 1.5 } };   // k = 세로실 크기 배수(굵기·간격, 영수증 웹 drift.js와 같은 값, 작가 2026-12-16 "둘다 배경 세로실은 키울거고")   // 세로실 = 영수증 웹 랜딩(drift.js DRIFT.warps·warps())과 똑같이(작가 2026-12-16 "세로실도 영수증웹과 동일했으면 좋겠어"): 간격 = 화면 높이 × gap(최소 60px)을 화면 폭에 고르게, 그 사이 fineDiv등분, 진한 가닥 60%·흐린 가닥 12%, 굵기 WT. 날실 칸과 안 맞아서 실 위로 지나가는 날실 조각(평직)은 없앰   // alpha = 실 투명도 범위, 글마다 이 안에서 하나(작가 2026-12-16 "실을 좀만 흐리게 해보자. 영수증웹 랜딩에서처럼" — 영수증 랜딩 띠처럼 실마다 진하기가 조금씩 다름)   // rest = 쉼(초) · down = 내려가는 박자 수 · weave = 새 줄이 짜이는 박자 수 (Claude 값)
+const gLoop = { n: null, base: 0, T: 0 };                                   // 랜딩 g 흐름: 글 수가 바뀌면 처음부터
+function gridRowCanvas(F, i) {
+  const c0 = F.gRows.get(i);
+  if (c0) return c0;
+  if (F.gRows.size > 300) F.gRows.clear();                                  // 늘 켜 두므로 그려 둔 줄이 쌓이지 않게
+  const Z = F.gZ, th = threadOf(i), lk = looksOf(i), W = th.W, axis = CH / 2;
+  const cv = document.createElement("canvas"); cv.width = Math.ceil(W * Z); cv.height = Math.ceil(CH * Z);
+  const c = cv.getContext("2d");
+  c.setTransform(Z, 0, 0, Z, 0, 0);
+  c.fillStyle = F.gPaper; c.fillRect(0, 0, W, CH);                          // 씨실 바탕(날실을 덮음)
+  c.font = `${GF}px "Geodeup2"`; c.fillStyle = colorOf(i);
+  const ys = th.js.map((j) => r1(hBase(lk[j], GF, axis)));
+  const e = entries[i], h = [...String((e && (e.at || e.s)) || i)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  c.globalAlpha = LAND_GR.alpha[0] + (LAND_GR.alpha[1] - LAND_GR.alpha[0]) * ((h % 1000) / 999);   // 실만 흐리게(바탕 칸·날실 교차는 그대로)
+  th.cs.forEach((ch, j) => c.fillText(ch, th.xs[j], ys[j]));
+  c.save(); c.transform(1, 0, 0, -1, 0, CH); th.cs.forEach((ch, j) => c.fillText(ch, th.xs[j], ys[j])); c.restore();
+  c.globalAlpha = 1;
+  F.gRows.set(i, cv);                                                       // 평직 날실 조각은 놓이는 자리의 날실 진하기를 따라야 해서 drawCoverGrid에서 그림
+  return cv;
+}
+function drawCoverGrid(F) {
+  const { cv, d, vw, vh } = F, ctx = cv.getContext("2d"), N = entries.length;
+  const R = Math.max(1, Math.round(vh / (LAND_GR.scale * CH))), S = vh / (R * CH), Z = d * S;   // 줄 수 정수 → 위아래 딱 맞게
+  if (F.gZ !== Z) { F.gZ = Z; F.gRows = new Map(); }
+  if (!F.gPaper) F.gPaper = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#fafafa";
+  const vwP = vw / S;
+  if (!F.gRows) F.gRows = new Map();
+  ctx.setTransform(Z, 0, 0, Z, 0, 0);
+  // 세로실: 영수증 웹 랜딩과 같은 자리·진하기(화면 px로 그림)
+  if (!F.rCol && warpLight.complete && warpLight.naturalWidth) {
+    const wk = WT * (LAND_GR.warps.k || 1), ww = Math.max(1, Math.round(wk * d)), sg = wk * 132.428 / 24.02, c = document.createElement("canvas");
+    c.width = ww; c.height = Math.ceil((vh + sg * 2) * d);
+    const cc = c.getContext("2d");
+    for (let y = 0; y < c.height; y += sg * d) cc.drawImage(warpLight, 0, y, ww, sg * d);
+    F.rCol = c;
+  }
+  if (F.rCol) {
+    const D = LAND_GR.warps, wk = WT * (D.k || 1), gap = Math.max(60, vh * D.gap) * (D.k || 1), n = Math.max(2, Math.round(vw / gap)), fine = vw / n / D.fineDiv;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    for (let k = 0; k * fine <= vw + 1; k++) { ctx.globalAlpha = k % D.fineDiv === 0 ? D.a : D.fineA; ctx.drawImage(F.rCol, Math.round(k * fine - wk / 2), 0, wk, F.rCol.height / d); }
+    ctx.globalAlpha = 1;
+    ctx.setTransform(Z, 0, 0, Z, 0, 0);
+  }
+  if (!N) { ctx.setTransform(1, 0, 0, 1, 0, 0); return; }
+  const o = F.gO || 0, p = F.gP == null ? 1 : F.gP, q = F.gQ == null ? 1 : F.gQ;   // o = 맨 위 줄의 차례, p = 내려간 정도(0 → 1), q = 맨 위 새 줄이 짜인 정도
+  // 차례 g(위로 갈수록 큼) → 글: g = 0이 가장 최근, 1이 가장 오래된 글, 2가 그다음 … (끝없이 돎)
+  const mod = (a, n) => ((a % n) + n) % n, entOf = (g) => mod(N - 1 + g, N);
+  const range = cols[N - 1] - cols[0], avg = N > 1 && range > 0 ? range / (N - 1) : 1;
+  const span = vwP * (LAND_GR.x1 - LAND_GR.x0), k = span / (avg * R);
+  const xOf = (g) => { const i = entOf(g), c = Math.floor((N - 1 + g) / N), T = c * (range + avg) + cols[i] - cols[0]; return Math.round((vwP * LAND_GR.x0 + mod(T * k, span)) / CW) * CW; };   // 글자 칸에 맞춤
+  const RR = p < 1 ? R + 1 : R, dy = -CH * (1 - p);
+  for (let r = 0; r < RR; r++) {
+    if (r === 0 && (p < 1 || q <= 0)) continue;
+    const g = o - r, i = entOf(g), rc = gridRowCanvas(F, i), x = xOf(g), w = rc.width / Z, y = r * CH + dy;
+    if (r === 0 && q < 1) { const sw = Math.max(0, Math.round((w * q) / CW) * CW); if (sw > 0) { ctx.drawImage(rc, 0, 0, sw * Z, rc.height, x, y, sw, CH);} continue; }
+    ctx.drawImage(rc, x, y, w, rc.height / Z);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
 function drawCoverFrame() {
   const F = cover.flow, { cv, d, vw, vh, geo } = F, ctx = cv.getContext("2d");
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  if (LV.g) return drawCoverGrid(F);
+  if (LV.m || LV.p) { if (!F.seq.length && !LV.w) { if (F.warps) ctx.drawImage(F.warps, 0, 0); return; } return drawCoverMound(F); }
   const tap = COVER.layout === "tap" && F.cols && F.seq.length;   // "row" = 식서~식서 한 올(앞 판)
   if (F.warps && !tap) ctx.drawImage(F.warps, 0, 0);
   if (!F.seq.length) return;
@@ -1800,10 +2329,53 @@ function drawCoverFrame() {
 function coverLoop(t) {
   const F = cover.flow;
   if (!F || !cover.on) { if (F) F.raf = 0; return; }
-  if (F.t0 != null) F.T += Math.min(0.1, (t - F.t0) / 1000);
+  const dt = F.t0 != null ? Math.min(0.1, (t - F.t0) / 1000) : 0;
+  F.T += dt;
   F.t0 = t;
+  if (LV.g) {                                               // g: 쉼 → 한 줄 내려감 → 맨 위에 다음 글이 짜임 → 되풀이(글을 안 써도 남긴 글이 끝없이 위로 쌓임)
+    const hold = BEAT.hold, restB = Math.max(1, Math.round(LAND_GR.rest / hold)), nd = LAND_GR.down, nw = LAND_GR.weave, cyc = restB + nd + nw;
+    gLoop.T += dt;
+    const k = Math.floor(gLoop.T / hold), c = Math.floor(k / cyc), kk = k % cyc;
+    let O, P, Q;
+    if (kk < restB) { O = c + gLoop.base; P = 1; Q = 1; }
+    else { O = c + 1 + gLoop.base; const m = kk - restB; P = Math.min(1, (m + 1) / nd); Q = m < nd ? 0 : Math.min(1, (m - nd + 1) / nw); }
+    if (O !== F.gO || P !== F.gP || Q !== F.gQ) { F.gO = O; F.gP = P; F.gQ = Q; F.dirty = true; }
+    if (F.dirty) { F.dirty = false; drawCoverFrame(); }
+    F.raf = requestAnimationFrame(coverLoop);
+    return;
+  }
+  if (LV.m || LV.p) {                                      // m·p: 박자(BEAT.hold)마다 한 번에 나아감, 다 차면 다시 그리지 않음
+    if (!F.mFull || LV.p) F.mT = (F.mT || 0) + dt;
+    if (LV.p && F.mFull) {                                  // p: 다 차면 hold초 → 박자마다 글자 한 칸씩 내려감 → 화면 밖으로 나가면 다음 사람들로 처음부터
+      const T1 = F.mound.T / F.mound.v, k2 = Math.floor((F.mT - T1 - LAND_P.hold) / BEAT.hold);
+      const drop = k2 >= 0 ? (k2 + 1) * F.geo.g : null;
+      if (drop !== F.mDrop) { F.mDrop = drop; F.dirty = true; }
+      if (drop != null && drop > F.vh) { F.mCycle = (F.mCycle || 0) + 1; F.mPos = (F.mPos || 0) + (F.mound.used || 0); F.mound = null; F.mDrop = null; F.mT = 0; F.mFull = false; F.dirty = true; }
+    }
+    const k = Math.floor((F.mT || 0) / BEAT.hold);
+    if (k !== F.mK || F.dirty) { F.mK = k; F.dirty = false; const keep = F.mT; F.mT = k * BEAT.hold; drawCoverFrame(); F.mT = keep; }
+    F.raf = requestAnimationFrame(coverLoop);
+    return;
+  }
   const hold = BEAT.hold, cyc = COVER.steps * hold + COVER.rest, m = Math.floor(F.T / cyc), r = F.T - m * cyc;
-  const y = (m * COVER.steps + Math.min(COVER.steps, Math.floor(r / hold) + 1)) * F.geo.pitch / COVER.steps;
+  const y = LV.a || LV.c ? 0 : (m * COVER.steps + Math.min(COVER.steps, Math.floor(r / hold) + 1)) * F.geo.pitch / COVER.steps;   // a·c: 천은 제자리
+  if (LV.c && F.seq.length) {                              // c: 한 사람 실이 박자마다 글자 LAND_C.step배씩 짜임 → 다 짜이면 쉼 → 다음 사람
+    const L2 = F.live;
+    if (!L2 || (L2.end != null && F.T - L2.end >= LAND_C.rest)) {
+      const cs = (F.cand || []).filter((c) => !L2 || c.key !== L2.key);
+      if (cs.length) {
+        const top = LV.a ? Math.min(...cs.map((c) => c.r)) : null;   // a와 같이면 천 맨 위(가장 최근에 짜인 자리) 실부터
+        const pool = top != null ? cs.filter((c) => c.r <= top + 1) : cs;
+        F.liveN = (F.liveN || 0) + 1;
+        F.live = { key: pool[(F.liveN * 7) % pool.length].key, lim: 0, t: F.T, end: null, total: Infinity };
+        F.dirty = true;
+      }
+    } else if (L2.end == null) {
+      const k = Math.floor((F.T - L2.t) / hold), lim = k * F.geo.g * LAND_C.step;
+      if (lim !== L2.lim) { L2.lim = lim; F.dirty = true; }
+      if (lim >= L2.total) { L2.lim = Infinity; L2.end = F.T; F.dirty = true; }
+    }
+  }
   if (y !== F.y || F.dirty) { F.y = y; F.dirty = false; drawCoverFrame(); }   // 멈춘 동안은 다시 그리지 않음
   F.raf = requestAnimationFrame(coverLoop);
 }
@@ -1853,10 +2425,21 @@ function buildCover() {
   const cg = Math.round(cl * 0.37);   // 로고와 버튼 사이 = 로고 × 0.37(1080 약 51px, 이전 55·직전 46의 중간, 영수증 웹과 같음)
   rs.setProperty("--cvg", cg + "px"); rs.setProperty("--cvy", (top + (n1 + n2) * P / 2) + "px");   // 라벨 가운데 = 올 사이 칸 묶음 가운데
   const old = cover.flow;
+  if (old && old.seq) {                                     // 새로 남긴 글: 다음에 위에서 들어올 묶음부터 그 글로(tapWho)
+    const had = new Set(old.seq), add = seq.filter((i) => !had.has(i));
+    if (add.length) { tapState.fresh.push(...add); tapState.purge = true; }
+  }
   const offs = PLY_ROWS.map((cy) => (ASC + cy) * geo.g);
-  const ext0 = offs[offs.length - 1] + geo.g * 0.1, cols = tapLayout(geo, ext0, 7919 + seq.length * 131);
+  const ext0 = offs[offs.length - 1] + geo.g * 0.1, cols = tapLayout(geo, ext0, 7919);   // 무늬 배치는 글 수와 상관없이 고정(작가 2026-12-16: 새 글이 들어와도 천은 그대로 흐르고 새 글만 위에서 더해짐)
   cover.key = coverKey();
-  cover.flow = { cv, d, vw, vh, geo, seq, warps, offs, cols, ext: ext0, t: Math.max(1, geo.g * COVER.ply), cache: new Map(), holeY: { t: top, m: top + n1 * P, b: top + (n1 + n2) * P }, y: old ? old.y : 0, T: old ? old.T : 0, dirty: true, t0: null, raf: old ? old.raf : 0 };
+  // a: 천이 아래에서부터 차오름. fell = 짜인 천의 맨 위 올 번호(그 위 올은 그리지 않음)
+  let fell;
+  if (LV.a) {
+    const rBot = Math.floor((vh - geo.y0) / geo.pitch), cap = Math.max(1, Math.floor(vh / geo.pitch) - LAND_A.top), n = seq.length;
+    const nR = n ? Math.max(1, Math.round(cap * (1 - Math.exp(-n / LAND_A.n0)))) : 0;
+    fell = rBot - nR + 1;
+  }
+  cover.flow = { cv, d, vw, vh, geo, seq, warps, offs, cols, ext: ext0, t: Math.max(1, geo.g * COVER.ply), cache: new Map(), holeY: { t: top, m: top + n1 * P, b: top + (n1 + n2) * P }, y: old ? old.y : 0, T: old ? old.T : 0, dirty: true, t0: null, raf: old ? old.raf : 0, fell, live: null, liveN: old ? old.liveN : 0 };
   drawCoverFrame();
   if (cover.on && !cover.flow.raf) cover.flow.raf = requestAnimationFrame(coverLoop);
 }
@@ -1878,6 +2461,11 @@ function showCover(animate) {
   if (cover.tw) { cover.tw.kill(); cover.tw = null; }
   if (!cover.flow || cover.key !== coverKey()) buildCover();
   else cover.flow.dirty = true;
+  if (LV.m || LV.p) moundReset(cover.flow);                       // m: 랜딩이 뜰 때마다 빈 화면에서 다시 짬
+  if (LV.g) {                                                       // g: 글 수가 바뀌었으면 처음부터. 새 글이 생겼으면 그 글이 맨 먼저 짜임
+    const N = entries.length;
+    if (gLoop.n !== N) { gLoop.base = gLoop.n != null && N > gLoop.n ? -1 : 0; gLoop.T = 0; gLoop.n = N; }
+  }
   cover.on = true;
   if (cover.flow && !cover.flow.raf) { cover.flow.t0 = null; cover.flow.raf = requestAnimationFrame(coverLoop); }   // 흐름 다시
   cover.el.classList.add("on");

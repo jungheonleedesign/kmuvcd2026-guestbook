@@ -19,6 +19,12 @@
 }
 @font-face {
   font-family: "Monoplex KR";
+  src: url("assets/fonts/MonoplexKR-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "Monoplex KR";
   src: url("assets/fonts/MonoplexKR-SemiBold.ttf") format("truetype");
   font-weight: 600;
   font-display: block;
@@ -67,7 +73,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .menu button { position: relative; letter-spacing: .04em; background-color: var(--paper); padding: .24em .9em; }
 /* 틀 = 위아래 괄호(작가 2026-12-14 "아니, 그 이전, [ ] 모양으로 복구" → "아니, 대괄호가 위아래로 있어야지"): 계단·베틀 틀 전의 모양(6e525f4)으로.
    위 선은 양끝이 아래로, 아래 선은 양끝이 위로 짧게 꺾임. 회색. 양옆은 열려 있음. 괄호 1 → 2px, 사선 실 1 → .5px(작가 2026-12-14 "대괄호는 지금보다 두껍게, 실은 더 얇게") */
-.menu button::before, .menu button::after { content: ""; position: absolute; left: 0; right: 0; height: var(--leg, .28em); border: var(--bw, 1.3px) solid var(--ink);   /* 검정(작가 2026-12-14 "1.5px로 괄호를 설정하고, 색을 검은색으로"), 1.5 → 1.3px("0.2px만 더 얇게") */ pointer-events: none; z-index: 0; }
+.menu button::before, .menu button::after { content: ""; position: absolute; left: 0; right: 0; height: var(--leg, .28em); border: var(--bw, 1.3px) solid currentColor;   /* 검정(작가 2026-12-14 "1.5px로 괄호를 설정하고, 색을 검은색으로"), 1.5 → 1.3px("0.2px만 더 얇게") */ pointer-events: none; z-index: 0; }
 .menu button::before { top: 0; border-bottom: 0; }
 .menu button::after { bottom: 0; border-top: 0; }
 /* 버튼 실(작가 2026-12-14 "버튼 내부 글자와 대괄호까지를 로고에서처럼 실로 전부 연결 … 획의 끝과 끝을 연결"):
@@ -75,7 +81,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
    글자·괄호 뒤(획 위를 지나는 부분은 획에 가려짐). 채움(호버·고른 보기) 안에는 실 없음 = 단색 */
 .menu button:not(.sw) { isolation: isolate; }
 .bthr { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: -1; }
-.bthr path { fill: none; stroke: var(--ink); stroke-width: var(--tw, .15px); stroke-linecap: butt;   /* 끝을 각지게: 실 끝이 획 밖으로 둥글게 나오지 않게(2026-12-15) */ }   /* 글자와 같은 색, 굵기만 얇게(작가 2026-12-14) */
+.bthr path { fill: none; stroke: currentColor; stroke-width: var(--tw, .15px); stroke-linecap: butt;   /* 끝을 각지게: 실 끝이 획 밖으로 둥글게 나오지 않게(2026-12-15) */ }   /* 글자와 같은 색, 굵기만 얇게(작가 2026-12-14) */
 /* 고른 보기(GRID/ROW): 틀 안이 실 색으로 꽉 차 있음(작가 2026-12-14 "grid row에서 선택되어있는 부분은 컬러로 채워져있게").
    고르는 순간은 바로 참, 다른 쪽을 고르면 원래 호버처럼 위 올부터 풀림 */
 #viewMenu button.on .fill { display: block; }
@@ -90,7 +96,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .menu button.down { transform: translateY(2px); }   /* 누름: 아래로 내려왔다가 올라옴(입체감 없음, app.js press()). 정수 px여야 채움 올 사이가 안 비침 */
 .lab { position: absolute; white-space: nowrap; font-weight: inherit; color: var(--on); --mute: var(--on); }
    /* 안쪽 여백은 app.js가 버튼과 같게 */
-.menu.view { position: absolute; top: var(--m); left: calc((var(--fw) + var(--sc) / 2) / 2); transform: translateX(-50%); }   /* 왼쪽 섹션(화면 끝 ~ 쓰는 단 옆 날실)의 가운데 */
+.menu.view { position: absolute; top: var(--m); left: calc((var(--fw) + var(--sc) / 2) / 2); transform: translateX(-50%); }
+/* [ GRID ] [ ROW ] = 기본 글자 Regular(작가 2026-12-16 "버튼과 통일하고"로 17px Medium → "grid, row 버튼은 줄이자. 잘 보일필요없어 그건"으로 되돌림) */   /* 왼쪽 섹션(화면 끝 ~ 쓰는 단 옆 날실)의 가운데 */
 
 /* ---------- 판 ---------- */
 /* 판은 쓰는 단 옆 날실까지: GRID 날실이 그 선까지 이어져요(ROW는 --fw 안에서만) */
@@ -117,11 +124,11 @@ body.row #gridLayer { display: none; }
 .grow .pp { fill: var(--paper); }                       /* 씨실(이 글의 실): 날실을 덮음 */
 .grow .ov { position: absolute; top: 0; height: var(--ch); width: var(--wt); background: url("assets/thread/warp05.svg") 0 var(--by, 0) / 100% auto repeat-y; pointer-events: none; }   /* 평직: 실 위로 지나가는 날실 */
 .grow .g { font-family: "Geodeup2"; font-size: var(--gf); fill: var(--tc, var(--ink)); }   /* 실 색 = 그 글의 색(.grow에 --tc) */
-.grow .m { font-family: "Monoplex KR"; font-size: var(--fs); fill: var(--ink); }
+.grow .m { font-family: "Monoplex KR"; font-size: var(--rfs); fill: var(--ink); }
 .grow .lbb { fill: var(--paper); }
-.grow .lb { font-family: "Monoplex KR"; font-size: var(--fs); fill: var(--ink); }
+.grow .lb { font-family: "Monoplex KR"; font-size: var(--rfs); fill: var(--mute); }   /* 닉네임 = 익명과 같은 회색(작가 2026-12-16 "방명록 닉네임은 전부 흐리게 통일하자. 익명이랑 같은 명도로") */
 .grow .lb .anon { fill: var(--mute); }
-.grow .at { font-family: "Monoplex KR"; font-size: var(--fs); fill: var(--mute); }
+.grow .at { font-family: "Monoplex KR"; font-size: var(--rfs); fill: var(--mute); }
 /* 평소: 조직도(씨실이 위인 칸 = 미색 바탕 위 Geodeup 실, 날실이 위인 칸 = 날실). 가리키거나 누르면 미색 띠 위에 그 줄의 글 전체 */
 .grow .fb { fill: var(--paper); }   /* 펼침 띠 = 닉네임 칸과 같은 바탕색(작가 2026-12-14 "색이 너무 튀어. 닉네임 배경과 같은색으로"), 그 위 글 = 닉네임과 같은 글자색 */
 .grow .full .m { fill: var(--ink); }
@@ -139,7 +146,7 @@ body.row #gridLayer { display: none; }
 #rowShift { position: absolute; left: 0; top: 0; width: 100%; }
 .rline { position: absolute; left: 0; width: var(--fw); }
 .rline .rt { position: absolute; display: flex; gap: 1.2em; font-size: var(--rfs); line-height: var(--lh); }   /* 읽는 판: 글 1.25배 */
-.rt .who { flex: 0 0 var(--ww); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt .who { flex: 0 0 var(--ww); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); }   /* 닉네임 = 익명과 같은 회색(작가 2026-12-16) */
 .rt .who.anon { color: var(--mute); }
 .rt .t { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; word-break: break-all; }
 .rt .at { flex: 0 0 var(--aw); color: var(--mute); text-align: right; white-space: nowrap; }
@@ -180,10 +187,10 @@ body.grid .bar.y, body.row .bar.x { display: none; }
 .clock { position: absolute; right: 0; bottom: var(--m); color: var(--mute); }
 
 /* ---------- 쓰는 단 ---------- */
-.loom { position: absolute; top: 0; bottom: 0; right: var(--m); width: var(--lw); }
+.loom { position: absolute; top: 0; bottom: 0; right: var(--m); width: var(--lw); display: flex; flex-direction: column; justify-content: center; }   /* 쓰는 상자(이름·글·버튼 줄) 전체를 화면 세로 가운데(작가 2026-12-16 "이 전체 박스를 중앙에 정렬"). 로고·시계·커서는 따로(absolute) */
 .brand { position: absolute; top: var(--m); right: 0; display: flex; align-items: center; gap: .9em; z-index: 10; }
 .brand .logo { display: block; height: calc(var(--wf) * .92); width: auto; aspect-ratio: 182.93 / 25.69; fill: var(--tc); }   /* 과제전 로고(작가 2026-12-14 '과제전 로고.svg'), 색 = UI 실 색 --tc. 2026-12-14 작가 "로고의 폰트가 이름을 입력해주세요 폰트보다 살짝만 작게" → 로고 한글 높이(상자 높이의 0.71) = 안내 글(--wf, Monoplex 한글 높이 0.91em)의 약 90% → 상자 높이 = --wf × 1.15 (1920에서 약 25px) → 같은 날 "이거의 80%" → --wf × .92 (1920에서 약 144×20px) */
-.sheet { position: absolute; left: 0; right: 0; top: 30%; font-size: var(--wf); line-height: 1.6; }
+.sheet { position: relative; font-size: var(--wf); line-height: 1.6; }
 .sheet .head { display: flex; gap: 1.1em; align-items: baseline; padding-bottom: .35em; border-bottom: 1px solid var(--ink); }
 .sheet .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; cursor: text; }
 .sheet .pick { margin-left: auto; flex: 0 0 auto; font-size: var(--fs); color: var(--mute); white-space: pre; }
@@ -199,16 +206,20 @@ body.grid .bar.y, body.row .bar.x { display: none; }
    Monoplex 한글 윗선은 줄 높이 1.6에서 줄 상자 위로부터 글자 크기 × 0.39(실측: 줄간 반 0.21 + 글꼴 윗선 0.95 − 한글 윗선 0.77) → 크기 차이만큼 내림 */
 .sheet .body { align-items: flex-start; }
 .end { display: inline-block; width: 0; height: 1em; }
-/* [ 완료 ]  [ 처음으로 ] */
-.menu.acts { margin-top: 1.1em; font-size: var(--fs); align-items: center; }   /* 버튼이 색 견본 높이로 늘어나지 않게(늘어나면 위아래 괄호가 글에서 멀어짐) */
+/* 실 색 견본 … [ 처음으로 ]  [ 완료 ] */
+.menu.acts { margin-top: calc(var(--fs) * 1.1); font-size: calc(var(--fs) + (var(--wf) - var(--fs)) * .375); align-items: center; }   /* 버튼 글자 = 기본 글자와 쓰는 글자 사이(작가 2026-12-16 "버튼 크기를 입력 폰트 크기까지만 키우자" → "이버전과 이전버전 중간크기로" → "살짝만 더 줄이고": 중간 .5 → .375, 1920 18 → 17px) */   /* 버튼이 색 견본 높이로 늘어나지 않게(늘어나면 위아래 괄호가 글에서 멀어짐) */
 /* 실 색 고르기: 같은 줄 오른쪽 끝, 버튼 모양은 메뉴와 같음(작가 2026-12-14 "일단 버튼은 유지"). 글자 = 그 실 색, 호버 채움도 그 색(버튼에 --tc) */
 .menu button { white-space: nowrap; }
 /* 좁은 화면(1280)에서도 한 줄: 간격·괄호 안쪽을 화면 폭에 따라 줄임 */
 .menu.acts { gap: min(1.6em, 1.25vw); }
 /* 색 견본(작가 2026-12-14 "색 자체는 geodeup으로 가고, 배경만 그 색으로"): 그 실 색 직사각형 위에 그 색 이름을 Geodeup 실(글자 + 축 기준 반전본)로, 실은 바탕색.
    가리키면 메뉴 버튼과 같은 채움(아래 올부터 좌우 번갈아)으로 뒤집힘: 바탕색 위 그 실 색 실 + 그 색 테두리. 고른 것 = 아래 끝 글자색 한 올 */
-.tones { display: flex; align-items: center; gap: .7em; margin-left: auto; padding-left: .4em; }
-.menu .sw { padding: 3px 0 6px; }
+.menu.acts button:not(.sw) { font-weight: 500; }
+/* 글이 비어 [ 완료 ]가 아무 일도 못 할 때: [ 처음으로 ] [ 완료 ] 둘 다 같은 회색(글자·괄호·잇는 실), 한 자라도 치면 검정 — 영수증 웹과 같은 규칙(작가 2026-12-16 "처음으로와 완료의 색이 달라. 같게 해야해 그건. 이건 영수증웹과 방명록에 같이 적용해야해") */
+body:has(#bodyLine:not(.has)) .menu.acts [data-act="done"] { color: var(--mute); cursor: default; }
+body:has(#bodyLine:not(.has)) .menu.acts [data-act="done"] .fill { display: none; }   /* 흐린 [ 완료 ]는 호버 채움 없음(작가 2026-12-16 "완료 흐릴때는 아예 호버도 안되게 비활성화하자") */   /* [ 처음으로 ]는 늘 검정(작가 2026-12-16 "처음으로 버튼은 기존대로 검은색으로하자") */   /* [ 처음으로 ] [ 완료 ] 글자 Regular → Medium 한 단계(작가 2026-12-16 "글자 두께를 한단계 두껍게") */
+.tones { display: flex; align-items: center; gap: calc(var(--fs) * .7); margin-right: auto; padding-right: .4em; }   /* 실 색 = 왼쪽 끝, [ 처음으로 ] [ 완료 ] = 오른쪽 끝(작가 2026-12-16) */
+.menu .sw { padding: 3px 0 6px; position: relative; top: 1.5px; }   /* 위아래 여백 차이(3·6px)만큼 내려 견본 위아래 끝 = 버튼 위아래 끝 */
 .menu .sw::before, .menu .sw::after, .sw .lab::before, .sw .lab::after { content: none; }
 .menu .sw.on { background-image: linear-gradient(var(--ink), var(--ink)); background-size: 100% 1px; background-position: 0 100%; background-repeat: no-repeat; }   /* 고른 견본: 아래 끝 글자색 한 올 */
 .sw svg { display: block; }
@@ -234,7 +245,7 @@ body.grid .bar.y, body.row .bar.x { display: none; }
 .cvMark { position: absolute; left: 50%; top: var(--cvy); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: var(--cvg);
   padding: var(--cvp) calc(var(--cvp) * 1.6); }   /* 바탕 상자 없앰(작가 2026-12-14 피드백 "흰박스가 약간 이질적"): 로고 ~ 버튼 자리에서만 가로실이 안 보임(app.js coverHole·drawCoverFrame clip), 세로실은 보임 */
 .cvMark .logo { display: block; height: var(--cvl); width: auto; aspect-ratio: 182.93 / 25.69; fill: var(--tc); }
-.cvGo { font-size: var(--cvb); }
+.cvGo { font-size: calc(var(--cvb) * .9); }   /* 랜딩 버튼 0.9배(작가 2026-12-16 "버튼 크기를 0.9배로 살짝만 줄이고"), 괄호·다리·잇는 실은 글자(em) 비율 그대로 */
 .cvLogo { position: relative; display: block; line-height: 0; }
 .cvLogo .logo { position: relative; }
 /* 유리(작가 2026-12-15 "유리효과를 방명록에도 적용해보자"): 영수증 웹 랜딩과 같은 값 — 로고 글자 모양을 조금 부풀린 자리(title-glass-mask.svg)에 바탕색 45% + 5px 흐림, 버튼 상자 = 바탕색 82% + 4px 흐림 */
@@ -243,12 +254,15 @@ body.grid .bar.y, body.row .bar.x { display: none; }
   background: color-mix(in srgb, var(--paper) 45%, transparent);
   -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
   -webkit-mask: url("assets/logo/title-glass-mask.svg") center / 100% 100% no-repeat; mask: url("assets/logo/title-glass-mask.svg") center / 100% 100% no-repeat; }
-.cvGo button { background-color: color-mix(in srgb, var(--paper) 82%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); font-weight: 600; padding: .13932em .35523em .13818em .48432em; --bw: calc(var(--cvb) * 5 / 44); --tw: calc(var(--cvb) * .9 / 44); --leg: calc(var(--cvb) * 13.25 / 44); }
+.cvGo button { background-color: color-mix(in srgb, var(--paper) 55%, transparent);   /* 바탕 82 → 55%(작가 2026-12-16 "시작하기 버튼과 방명록 남기기 버튼의 배경 투명도를 더 줄거야") */ -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); font-weight: 600; padding: .13932em .35523em .13818em .48432em; --bw: calc(1em * 5 / 44); --tw: calc(1em * .9 / 44); --leg: calc(1em * 13.25 / 44); }
 /* 랜딩 버튼 = 일러스트에서 작가가 고친 [방명록 남기기](작가 2026-12-15 "'방명록 남기기' 버튼을 기준으로, 버튼에서 글씨와 대괄호의 여백을 조정"): 글자 44px일 때 괄호 5px·다리 13.25px(바깥 끝부터)·잇는 실 0.9px.
    여백 = 괄호 선 가운데가 기준선 위 50.61 · 아래 20.40, 첫 글자 잉크 왼쪽 24.82 · 마지막 글자 잉크 오른쪽 22.75 떨어지게(줄 높이 1.45, 글자 사이 .04em 기준으로 잰 값). 작은 버튼은 그대로 */   /* 괄호 +0.3mm·실 +0.1mm(작가 2026-12-15 "0.2mm만 늘려보자" → "대괄호 0.1밀리미터 더 두껍게, 잇는 실은 0.1밀리미터 더 얇게") */   /* 랜딩 버튼: 굵은 글자 + 괄호(1080 약 3.3px)·잇는 실(약 1.4px)도 굵게(작가 2026-12-15 "로고크기를 키우고, 온보딩 화면의 버튼 폰트도 두껍게하고, 대괄호와 연결선도 전부 두껍게. 그리고, 더 크게해보자") */   /* 바탕 상자 없이(작가 2026-12-14 "박스로 안하고"): 글자·괄호 외곽만 가로실이 비킴(app.js coverKnock) */   /* 방명록임은 버튼 문구로(작가 2026-12-14 '로고와 충돌' → '버튼 문구로') */   /* [ 시작하기 ]: 메뉴 버튼과 같은 위아래 괄호·호버 채움·누름(작가 2026-12-14 "시작하기 버튼을 넣을거야") */
 .cvCloth { position: absolute; left: 0; top: 0; display: block; }   /* 씨실(가로 실)만 옅게, 날실은 그대로 — app.js COVER.weftA */
 
 /* 버튼 괄호는 테두리 대신 면으로 그림(2026-12-15부터 모든 버튼): 테두리는 Chrome이 정수 px로 내려 2.2px·2.96px가 다 2px로 보여서(작가 2026-12-15 "0.2mm만 늘려보자") */
-.menu button:not(.sw)::before, .menu button:not(.sw)::after { border: 0; --g: linear-gradient(var(--ink), var(--ink));
+.menu button:not(.sw)::before, .menu button:not(.sw)::after { border: 0; --g: linear-gradient(currentColor, currentColor);
   background: var(--g) 0 0 / 100% var(--bw) no-repeat, var(--g) 0 0 / var(--bw) 100% no-repeat, var(--g) 100% 0 / var(--bw) 100% no-repeat; }
 .menu button:not(.sw)::after { background-position: 0 100%, 0 0, 100% 0; }
+
+/* 세로실 약간 흐리게(작가 2026-12-16 "방명록 웹 세로실을 약간만 흐리게"): 쓰는 화면의 날실·식서·나누는 선·세로 단 날실 = 70%. 랜딩 세로실은 영수증 웹과 같은 값이라 그대로 */
+.warps i, .grow .ov, .selv i, .edge, .colWarps i { opacity: .7; }
